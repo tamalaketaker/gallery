@@ -22,7 +22,6 @@
   const toastBar = $('#toastBar');
   const toastText = $('#toastText');
   const viewer = $('#viewer');
-  const ambient = $('#ambient');
   const track = $('#track');
   const vpos = $('#vpos');
   const vdate = $('#vdate');
@@ -439,7 +438,6 @@
   let index = 0;
   const fullUrls = new Map(); // id -> objectURL (前後3枚分のみ保持)
   const slides = () => track.children; // [prev, cur, next]
-  let ambientUrl = null, ambientId = null;
 
   async function fillSlide(slide, i) {
     const img = slide.firstElementChild;
@@ -456,18 +454,6 @@
       fullUrls.set(id, url);
     }
     if (img.dataset.id === String(id)) img.src = url;
-  }
-
-  // 背景に現在の写真をぼかして敷く（サムネイルを使うので軽い）
-  async function setAmbient(id) {
-    if (id === ambientId) return;
-    ambientId = id;
-    const blob = await getBlob('thumbs', id).catch(() => null);
-    if (ambientId !== id || !blob) return;
-    const old = ambientUrl;
-    ambientUrl = URL.createObjectURL(blob);
-    ambient.style.backgroundImage = `url("${ambientUrl}")`;
-    if (old) setTimeout(() => URL.revokeObjectURL(old), 600);
   }
 
   /* ---- 情報パネル（Exif） ---- */
@@ -598,7 +584,6 @@
     vdate.textContent = fullDate(it.date);
     vtime.textContent = timeStr(it.date);
     vpos.textContent = `${index + 1} / ${ids.length}`;
-    setAmbient(it.id);
     updateInfo();
     pruneFullUrls();
   }
@@ -619,9 +604,6 @@
     for (const img of track.querySelectorAll('img')) { img.removeAttribute('src'); img.dataset.id = ''; }
     for (const url of fullUrls.values()) URL.revokeObjectURL(url);
     fullUrls.clear();
-    if (ambientUrl) URL.revokeObjectURL(ambientUrl);
-    ambientUrl = ambientId = null;
-    ambient.style.backgroundImage = '';
     // 見ていた写真が見えるようにスクロール
     cells.get(ids[index])?.scrollIntoView({ block: 'nearest' });
   }
@@ -631,7 +613,6 @@
     track.style.transform = `translate3d(${x}${unitX}, ${y}px, 0) scale(${1 - Math.min(0.25, Math.abs(y) / 1600)})`;
     const fade = Math.min(1, Math.abs(y) / 400);
     viewer.style.backgroundColor = `rgba(0,0,0,${1 - fade})`;
-    ambient.style.opacity = String(1 - fade);
   }
 
   let animating = false;

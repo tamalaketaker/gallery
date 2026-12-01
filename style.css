@@ -235,14 +235,6 @@ body.selecting .cell.sel img { opacity: .55; transform: scale(.92); border-radiu
 #viewer[hidden] { display: none; }
 @keyframes vin { from { opacity: 0; } }
 
-#ambient {
-  position: absolute;
-  inset: -10%;
-  background: center / cover no-repeat;
-  filter: blur(60px) saturate(1.5) brightness(.45);
-  transition: background-image .4s;
-}
-
 #track {
   position: absolute;
   inset: 0;
@@ -265,7 +257,6 @@ body.selecting .cell.sel img { opacity: .55; transform: scale(.92); border-radiu
   height: 100%;
   object-fit: contain;
   pointer-events: none;
-  filter: drop-shadow(0 12px 40px rgba(0, 0, 0, .6));
 }
 .slide img:not([src]) { visibility: hidden; }
 
