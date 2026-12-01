@@ -13,6 +13,7 @@
   const empty = $('#empty');
   const countEl = $('#count');
   const sizeBtn = $('#sizeBtn');
+  const sortBtn = $('#sortBtn');
   const selectBtn = $('#selectBtn');
   const deleteSelBtn = $('#deleteSelBtn');
   const toast = $('#toast');
@@ -169,8 +170,11 @@
   let selecting = false;
   const selected = new Set();
 
+  // 並び順: 'asc' = 古い順 / 'desc' = 新しい順（端末に記憶）
+  let order = localStorage.getItem('order') === 'desc' ? 'desc' : 'asc';
   const sortItems = () => {
-    items.sort((a, b) => a.date - b.date || a.id - b.id);
+    const dir = order === 'asc' ? 1 : -1;
+    items.sort((a, b) => dir * (a.date - b.date || a.id - b.id));
     ids = items.map((x) => x.id);
   };
 
@@ -268,6 +272,7 @@
     empty.hidden = n > 0;
     selectBtn.hidden = n === 0;
     sizeBtn.hidden = n === 0 || selecting;
+    sortBtn.hidden = n === 0 || selecting;
     if (n === 0 && selecting) toggleSelect(false);
     deleteSelBtn.disabled = selected.size === 0;
     deleteSelBtn.lastChild.textContent = selected.size ? `削除 (${selected.size})` : '削除';
@@ -295,6 +300,21 @@
     sizeIdx = (sizeIdx + 1) % CELL_SIZES.length;
     localStorage.setItem('cellSize', sizeIdx);
     applySize();
+  });
+
+  // 並び順切替
+  const applyOrderLabel = () => {
+    sortBtn.lastChild.textContent = order === 'asc' ? '古い順' : '新しい順';
+    sortBtn.classList.toggle('desc', order === 'desc');
+  };
+  applyOrderLabel();
+  sortBtn.addEventListener('click', () => {
+    order = order === 'asc' ? 'desc' : 'asc';
+    localStorage.setItem('order', order);
+    applyOrderLabel();
+    sortItems();
+    render();
+    window.scrollTo({ top: 0 });
   });
 
   /* ================= 選択・削除 ================= */
