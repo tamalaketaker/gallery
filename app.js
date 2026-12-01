@@ -1,4 +1,4 @@
-/* Gallery — 超軽量 写真ギャラリー
+/* Gallery — 軽量 写真ギャラリー
  * 写真は IndexedDB にのみ保存。ネットワークへの送信は一切行わない。
  */
 (() => {
@@ -6,25 +6,29 @@
 
   const THUMB_SIZE = 400;      // サムネイルの短辺(px)
   const THUMB_QUALITY = 0.8;
+  const CELL_SIZES = [110, 160, 230];
 
   const $ = (s) => document.querySelector(s);
   const grid = $('#grid');
   const empty = $('#empty');
   const countEl = $('#count');
-  const fileInput = $('#fileInput');
+  const sizeBtn = $('#sizeBtn');
   const selectBtn = $('#selectBtn');
   const deleteSelBtn = $('#deleteSelBtn');
-  const progress = $('#progress');
-  const progressBar = $('#progressBar');
-  const progressText = $('#progressText');
+  const toast = $('#toast');
+  const toastBar = $('#toastBar');
+  const toastText = $('#toastText');
   const viewer = $('#viewer');
+  const ambient = $('#ambient');
   const track = $('#track');
   const vpos = $('#vpos');
+  const vdate = $('#vdate');
+  const vtime = $('#vtime');
 
   /* ================= IndexedDB ================= */
-  // meta:   { id, sig, added }  … 一覧表示用の軽いデータ
-  // thumbs: { id, blob }        … サムネイル
-  // photos: { id, blob, name }  … 元画像
+  // meta:   { id, sig, added, date } … 一覧表示用の軽いデータ (date = 撮影日時 ms)
+  // thumbs: { id, blob }              … サムネイル
+  // photos: { id, blob, name }        … 元画像
   let dbp;
   function db() {
     return dbp ||= new Promise((resolve, reject) => {
@@ -46,19 +50,26 @@
     const d = await db();
     return reqP(d.transaction('meta').objectStore('meta').getAll());
   }
+  async function putMeta(rec) {
+    const d = await db();
+    const t = d.transaction('meta', 'readwrite');
+    t.objectStore('meta').put(rec);
+    await txDone(t);
+  }
   async function getBlob(store, id) {
     const d = await db();
     const rec = await reqP(d.transaction(store).objectStore(store).get(id));
     return rec && rec.blob;
   }
-  async function addPhoto(file, thumb, sig) {
+  async function addPhoto(file, thumb, sig, date) {
     const d = await db();
     const t = d.transaction(['meta', 'thumbs', 'photos'], 'readwrite');
-    const id = await reqP(t.objectStore('meta').add({ sig, added: Date.now() }));
-    t.objectStore('thumbs').put({ id, blob: thumb });
-    t.objectStore('photos').put({ id, blob: file, name: file.name });
+    const rec = { sig, added: Date.now(), date };
+    rec.id = await reqP(t.objectStore('meta').add(rec));
+    t.objectStore('thumbs').put({ id: rec.id, blob: thumb });
+    t.objectStore('photos').put({ id: rec.id, blob: file, name: file.name });
     await txDone(t);
-    return id;
+    return rec;
   }
   async function deletePhotos(idList) {
     const d = await db();
@@ -71,13 +82,76 @@
     await txDone(t);
   }
 
+  /* ================= EXIF 撮影日時 ================= */
+  // JPEG の Exif から DateTimeOriginal を読む（必要最小限の実装）
+  async function exifDate(blob) {
+    try {
+      const v = new DataView(await blob.slice(0, 256 * 1024).arrayBuffer());
+      if (v.getUint16(0) !== 0xFFD8) return null;
+      let o = 2;
+      while (o + 10 < v.byteLength) {
+        const marker = v.getUint16(o);
+        if ((marker & 0xFF00) !== 0xFF00 || marker === 0xFFDA) return null;
+        const len = v.getUint16(o + 2);
+        if (marker === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) return readTiff(v, o + 10);
+        o += 2 + len;
+      }
+    } catch { /* 読めなければ null */ }
+    return null;
+  }
+  function readTiff(v, t) {
+    const le = v.getUint16(t) === 0x4949;
+    const u16 = (p) => v.getUint16(p, le);
+    const u32 = (p) => v.getUint32(p, le);
+    const str = (p, n) => { let s = ''; for (let i = 0; i < n - 1; i++) s += String.fromCharCode(v.getUint8(p + i)); return s; };
+    const ifd = (off) => {
+      const out = {};
+      const n = u16(t + off);
+      for (let i = 0; i < n; i++) {
+        const e = t + off + 2 + i * 12;
+        const tag = u16(e), type = u16(e + 2), count = u32(e + 4);
+        if (type === 2 && count > 4) out[tag] = str(t + u32(e + 8), count);
+        else if (type === 4) out[tag] = u32(e + 8);
+      }
+      return out;
+    };
+    const ifd0 = ifd(u32(t + 4));
+    const exif = ifd0[0x8769] ? ifd(ifd0[0x8769]) : {};
+    const s = exif[0x9003] || exif[0x9004] || ifd0[0x0132];
+    const m = s && s.match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
+    if (!m) return null;
+    const d = new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
+    return Number.isFinite(d) && m[1] !== '0000' ? d : null;
+  }
+
+  /* ================= 日付の表示 ================= */
+  const WD = ['日', '月', '火', '水', '木', '金', '土'];
+  const dayKey = (t) => { const d = new Date(t); return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); };
+  function dayLabel(t) {
+    const d = new Date(t), now = new Date();
+    const today = dayKey(now), k = dayKey(t);
+    if (k === today) return '今日';
+    if (k === dayKey(now.getTime() - 864e5)) return '昨日';
+    const md = `${d.getMonth() + 1}月${d.getDate()}日（${WD[d.getDay()]}）`;
+    return d.getFullYear() === now.getFullYear() ? md : `${d.getFullYear()}年${md}`;
+  }
+  const fullDate = (t) => { const d = new Date(t); return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${WD[d.getDay()]}曜日`; };
+  const timeStr = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
   /* ================= 状態 ================= */
-  let ids = [];               // 表示順(新しい順)
+  let items = [];             // { id, date } 撮影日の新しい順
+  let ids = [];               // items の id だけ
+  const metaById = new Map();
   const sigs = new Set();     // 重複取り込み防止
   const cells = new Map();    // id -> cell element
   const thumbUrls = new Map();// id -> objectURL
   let selecting = false;
   const selected = new Set();
+
+  const sortItems = () => {
+    items.sort((a, b) => b.date - a.date || b.id - a.id);
+    ids = items.map((x) => x.id);
+  };
 
   /* ================= グリッド ================= */
   const io = new IntersectionObserver((entries) => {
@@ -132,14 +206,50 @@
     cells.delete(id);
   }
 
+  // 日付ごとのセクションに並べ直す（既存のセルは再利用）
+  function render() {
+    const frag = document.createDocumentFragment();
+    let key = null, tiles = null, small = null, n = 0;
+    const flush = () => { if (small) small.textContent = `${n}枚`; };
+    for (const it of items) {
+      const k = dayKey(it.date);
+      if (k !== key) {
+        flush();
+        key = k; n = 0;
+        const sec = document.createElement('section');
+        sec.className = 'day';
+        const h = document.createElement('h2');
+        h.textContent = dayLabel(it.date);
+        small = document.createElement('small');
+        h.appendChild(small);
+        tiles = document.createElement('div');
+        tiles.className = 'tiles';
+        sec.append(h, tiles);
+        frag.appendChild(sec);
+      }
+      tiles.appendChild(cells.get(it.id) || makeCell(it.id));
+      n++;
+    }
+    flush();
+    grid.replaceChildren(frag);
+    updateUI();
+  }
+  let renderQueued = false;
+  const queueRender = () => {
+    if (renderQueued) return;
+    renderQueued = true;
+    requestAnimationFrame(() => { renderQueued = false; render(); });
+  };
+
   function updateUI() {
     const n = ids.length;
-    countEl.textContent = n ? `${n}枚` : '';
+    countEl.textContent = n ? `${n}枚の写真` : '端末内に保存';
     empty.hidden = n > 0;
     selectBtn.hidden = n === 0;
+    sizeBtn.hidden = n === 0 || selecting;
     if (n === 0 && selecting) toggleSelect(false);
     deleteSelBtn.disabled = selected.size === 0;
-    deleteSelBtn.textContent = selected.size ? `削除 (${selected.size})` : '削除';
+    deleteSelBtn.lastChild.textContent = selected.size ? `削除 (${selected.size})` : '削除';
   }
 
   grid.addEventListener('click', (e) => {
@@ -153,6 +263,17 @@
     } else {
       openViewer(ids.indexOf(id));
     }
+  });
+
+  // 表示サイズ切替（3段階、端末に記憶）
+  let sizeIdx = +(localStorage.getItem('cellSize') ?? 1);
+  if (!(sizeIdx in CELL_SIZES)) sizeIdx = 1;
+  const applySize = () => document.documentElement.style.setProperty('--cell', `${CELL_SIZES[sizeIdx]}px`);
+  applySize();
+  sizeBtn.addEventListener('click', () => {
+    sizeIdx = (sizeIdx + 1) % CELL_SIZES.length;
+    localStorage.setItem('cellSize', sizeIdx);
+    applySize();
   });
 
   /* ================= 選択・削除 ================= */
@@ -172,13 +293,17 @@
 
   async function removeIds(list) {
     await deletePhotos(list);
-    const meta = await getAllMeta();
-    sigs.clear();
-    for (const m of meta) sigs.add(m.sig);
     const del = new Set(list);
-    ids = ids.filter((id) => !del.has(id));
-    for (const id of list) { removeCell(id); selected.delete(id); }
-    updateUI();
+    for (const id of list) {
+      const m = metaById.get(id);
+      if (m) sigs.delete(m.sig);
+      metaById.delete(id);
+      removeCell(id);
+      selected.delete(id);
+    }
+    items = items.filter((x) => !del.has(x.id));
+    ids = items.map((x) => x.id);
+    render();
   }
 
   deleteSelBtn.addEventListener('click', async () => {
@@ -213,30 +338,36 @@
     }
   }
 
-  fileInput.addEventListener('change', async () => {
-    const files = [...fileInput.files].filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|gif|webp|heic|heif|avif)$/i.test(f.name));
-    fileInput.value = '';
+  let toastTimer;
+  function showToast(text, ratio) {
+    clearTimeout(toastTimer);
+    toast.hidden = false;
+    toastText.textContent = text;
+    toastBar.style.display = ratio == null ? 'none' : '';
+    if (ratio != null) toastBar.style.width = `${ratio * 100}%`;
+  }
+  const hideToast = (ms) => { toastTimer = setTimeout(() => { toast.hidden = true; }, ms); };
+
+  async function importFiles(fileList) {
+    const files = [...fileList].filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|gif|webp|heic|heif|avif)$/i.test(f.name));
     if (!files.length) return;
 
     let done = 0, added = 0, skipped = 0, failed = 0;
-    progress.hidden = false;
-    const tick = () => {
-      progressBar.style.width = `${(done / files.length) * 100}%`;
-      progressText.textContent = `読み込み中… ${done} / ${files.length}`;
-    };
+    const tick = () => showToast(`読み込み中… ${done} / ${files.length}`, done / files.length);
     tick();
 
     for (const file of files) {
       const sig = `${file.name}|${file.size}|${file.lastModified}`;
       if (sigs.has(sig)) { skipped++; done++; tick(); continue; }
       try {
-        const thumb = await makeThumb(file);
-        const id = await addPhoto(file, thumb, sig);
+        const [thumb, date] = await Promise.all([makeThumb(file), exifDate(file)]);
+        const rec = await addPhoto(file, thumb, sig, date || file.lastModified || Date.now());
         sigs.add(sig);
-        ids.unshift(id);
-        grid.prepend(makeCell(id));
+        metaById.set(rec.id, rec);
+        items.push({ id: rec.id, date: rec.date });
+        sortItems();
+        queueRender();
         added++;
-        updateUI();
       } catch (err) {
         console.warn('import failed', file.name, err);
         failed++;
@@ -244,20 +375,24 @@
       done++; tick();
     }
 
-    let msg = `${added}枚 追加しました`;
-    if (skipped) msg += `（重複 ${skipped}枚をスキップ）`;
+    let msg = added ? `✓ ${added}枚 追加しました` : '追加された写真はありません';
+    if (skipped) msg += `（重複 ${skipped}枚）`;
     if (failed) msg += `／${failed}枚 読み込めませんでした`;
-    progressText.textContent = msg;
-    setTimeout(() => { progress.hidden = true; }, 2500);
+    showToast(msg, 1);
+    hideToast(2800);
 
     // ストレージが自動削除されにくくなるよう永続化を要求
     if (added && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  });
+  }
+  for (const input of [$('#fileInput'), $('#fileInput2')]) {
+    input.addEventListener('change', () => { const f = input.files; importFiles(f).finally(() => { input.value = ''; }); });
+  }
 
   /* ================= ビューア ================= */
   let index = 0;
   const fullUrls = new Map(); // id -> objectURL (前後3枚分のみ保持)
   const slides = () => track.children; // [prev, cur, next]
+  let ambientUrl = null, ambientId = null;
 
   async function fillSlide(slide, i) {
     const img = slide.firstElementChild;
@@ -266,8 +401,7 @@
     if (id === undefined) { img.removeAttribute('src'); return; }
     let url = fullUrls.get(id);
     if (!url) {
-      // まずサムネイルを仮表示
-      const t = thumbUrls.get(id);
+      const t = thumbUrls.get(id); // まずサムネイルを仮表示
       if (t) img.src = t; else img.removeAttribute('src');
       const blob = await getBlob('photos', id).catch(() => null);
       if (!blob || img.dataset.id !== String(id)) return;
@@ -275,6 +409,18 @@
       fullUrls.set(id, url);
     }
     if (img.dataset.id === String(id)) img.src = url;
+  }
+
+  // 背景に現在の写真をぼかして敷く（サムネイルを使うので軽い）
+  async function setAmbient(id) {
+    if (id === ambientId) return;
+    ambientId = id;
+    const blob = await getBlob('thumbs', id).catch(() => null);
+    if (ambientId !== id || !blob) return;
+    const old = ambientUrl;
+    ambientUrl = URL.createObjectURL(blob);
+    ambient.style.backgroundImage = `url("${ambientUrl}")`;
+    if (old) setTimeout(() => URL.revokeObjectURL(old), 600);
   }
 
   function pruneFullUrls() {
@@ -289,7 +435,11 @@
     fillSlide(s[0], index - 1);
     fillSlide(s[1], index);
     fillSlide(s[2], index + 1);
+    const it = items[index];
+    vdate.textContent = fullDate(it.date);
+    vtime.textContent = timeStr(it.date);
     vpos.textContent = `${index + 1} / ${ids.length}`;
+    setAmbient(it.id);
     pruneFullUrls();
   }
 
@@ -309,15 +459,19 @@
     for (const img of track.querySelectorAll('img')) { img.removeAttribute('src'); img.dataset.id = ''; }
     for (const url of fullUrls.values()) URL.revokeObjectURL(url);
     fullUrls.clear();
+    if (ambientUrl) URL.revokeObjectURL(ambientUrl);
+    ambientUrl = ambientId = null;
+    ambient.style.backgroundImage = '';
     // 見ていた写真が見えるようにスクロール
     cells.get(ids[index])?.scrollIntoView({ block: 'nearest' });
   }
 
   function setTrack(x, y, anim, unitX = 'px') {
     track.classList.toggle('anim', anim);
-    track.style.transform = `translate3d(${x}${unitX}, ${y}px, 0)`;
+    track.style.transform = `translate3d(${x}${unitX}, ${y}px, 0) scale(${1 - Math.min(0.25, Math.abs(y) / 1600)})`;
     const fade = Math.min(1, Math.abs(y) / 400);
     viewer.style.backgroundColor = `rgba(0,0,0,${1 - fade})`;
+    ambient.style.opacity = String(1 - fade);
   }
 
   let animating = false;
@@ -333,7 +487,7 @@
       done && done();
     };
     track.addEventListener('transitionend', end);
-    setTimeout(end, 350); // transitionend が来ない場合の保険
+    setTimeout(end, 380); // transitionend が来ない場合の保険
   }
 
   function go(dir) {
@@ -370,7 +524,7 @@
       if (atEdge) dx *= 0.3; // 端では抵抗
       setTrack(dx, 0, false);
     } else if (ptr.mode === 'y') {
-      setTrack(0, Math.max(0, ptr.dy), false);
+      setTrack(ptr.dx * 0.5, Math.max(0, ptr.dy), false);
     }
   });
 
@@ -414,20 +568,37 @@
   });
 
   /* ================= 起動 ================= */
+  // 旧バージョンで保存した写真に撮影日時を補完する
+  async function backfillDates(list) {
+    for (const m of list) {
+      const blob = await getBlob('photos', m.id).catch(() => null);
+      m.date = (blob && (await exifDate(blob))) || (blob && blob.lastModified) || m.added;
+      await putMeta(m).catch(() => {});
+      const it = items.find((x) => x.id === m.id);
+      if (it) it.date = m.date;
+    }
+    sortItems();
+    render();
+  }
+
   async function init() {
     try {
       const meta = await getAllMeta();
-      meta.sort((a, b) => b.id - a.id);
-      ids = meta.map((m) => m.id);
-      for (const m of meta) sigs.add(m.sig);
-      const frag = document.createDocumentFragment();
-      for (const id of ids) frag.appendChild(makeCell(id));
-      grid.appendChild(frag);
+      const missing = [];
+      for (const m of meta) {
+        metaById.set(m.id, m);
+        sigs.add(m.sig);
+        if (!m.date) missing.push(m);
+        items.push({ id: m.id, date: m.date || m.added });
+      }
+      sortItems();
+      render();
+      if (missing.length) backfillDates(missing);
     } catch (err) {
       console.error(err);
-      empty.querySelector('.big').textContent = 'ストレージを開けませんでした';
+      empty.querySelector('h2').textContent = 'ストレージを開けませんでした';
+      updateUI();
     }
-    updateUI();
   }
   init();
 
