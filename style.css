@@ -302,4 +302,57 @@ body.selecting .cell.sel img { opacity: .55; transform: scale(.92); border-radiu
   font-variant-numeric: tabular-nums;
   color: #e5e5ea;
 }
-#viewer.hide-ui #vbar, #viewer.hide-ui #vfoot { opacity: 0; pointer-events: none; }
+#viewer.hide-ui #vbar, #viewer.hide-ui #vfoot, #viewer.hide-ui #info { opacity: 0; pointer-events: none; }
+.vact { display: flex; gap: 10px; }
+#vtitle { position: absolute; left: 50%; transform: translateX(-50%); }
+.btn.round.on { background: rgba(255, 255, 255, .9); color: #000; }
+
+/* ---------- 情報パネル ---------- */
+#info {
+  position: absolute;
+  top: calc(var(--st) + 72px);
+  right: calc(var(--sr) + 16px);
+  width: min(340px, calc(100% - 32px));
+  max-height: calc(100% - var(--st) - var(--sb) - 140px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: 18px;
+  border-radius: 20px;
+  background: rgba(28, 28, 30, .72);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  border: .5px solid rgba(255, 255, 255, .12);
+  box-shadow: 0 16px 50px rgba(0, 0, 0, .5);
+  font-size: 14px;
+  -webkit-user-select: text;
+  user-select: text;
+  transition: opacity .25s;
+  animation: pop2 .25s cubic-bezier(.2, .9, .3, 1.1);
+}
+#info[hidden] { display: none; }
+@keyframes pop2 { from { opacity: 0; transform: translateY(-8px) scale(.97); } }
+.i-head { margin-bottom: 14px; }
+.i-date { font-size: 17px; font-weight: 700; }
+.i-time { color: var(--muted); font-size: 13px; }
+.i-cam {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(118, 118, 128, .18);
+  margin-bottom: 14px;
+}
+.i-model { font-weight: 700; font-size: 15px; }
+.i-lens { color: #c7c7cc; font-size: 12.5px; margin-top: 2px; }
+.i-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.i-chips span {
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, .35);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.i-rows { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; }
+.i-rows dt { color: var(--muted); white-space: nowrap; }
+.i-rows dd { margin: 0; text-align: right; word-break: break-all; }
+.i-none { color: var(--muted); font-size: 13px; text-align: center; padding: 6px 0 14px; }
