@@ -356,3 +356,70 @@ body.selecting .cell.sel img { opacity: .55; transform: scale(.92); border-radiu
 .i-rows dt { color: var(--muted); white-space: nowrap; }
 .i-rows dd { margin: 0; text-align: right; word-break: break-all; }
 .i-none { color: var(--muted); font-size: 13px; text-align: center; padding: 6px 0 14px; }
+
+/* ================= スマホ (iPhone) ================= */
+.btn { white-space: nowrap; flex: none; }
+.brand > div { min-width: 0; }
+#title, #count { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 600px), (max-height: 500px) {
+  #bar {
+    gap: 8px;
+    padding: calc(var(--st) + 8px) calc(var(--sr) + 12px) 8px calc(var(--sl) + 12px);
+  }
+  .brand { gap: 8px; }
+  .logo { width: 30px; height: 30px; border-radius: 7px; }
+  #title { font-size: 18px; }
+  #count { font-size: 11.5px; }
+  .actions { gap: 6px; }
+  .btn { height: 32px; padding: 0 11px; font-size: 14px; gap: 4px; }
+  .btn svg { width: 16px; height: 16px; }
+  .btn.icon { width: 32px; }
+  #addBtn { width: 32px; padding: 0; }
+  #addBtn span { display: none; }     /* 追加 は ＋ アイコンのみ */
+  #sortBtn svg { display: none; }     /* 並び順 は文字のみ */
+  .btn.big { height: 46px; padding: 0 24px; font-size: 16px; }
+
+  #grid { padding: 0 calc(var(--sr) + 6px) calc(var(--sb) + 32px) calc(var(--sl) + 6px); }
+  .day { padding-top: 14px; }
+  .day h2 { font-size: 17px; margin: 0 4px 8px; }
+  :root { --gap: 2px; }
+  .cell { border-radius: 4px; }
+  body.selecting .cell::after { right: 5px; bottom: 5px; width: 20px; height: 20px; }
+  body.selecting .cell.sel::after { background-size: 13px; }
+
+  #empty { padding-top: 6vh; }
+  .illust { width: 200px; height: 150px; }
+  #empty h2 { font-size: 24px; }
+
+  #vbar { padding: calc(var(--st) + 8px) calc(var(--sr) + 10px) 24px calc(var(--sl) + 10px); }
+  .btn.round { width: 38px; height: 38px; }
+  .vact { gap: 8px; }
+  #vtitle { max-width: calc(100% - 200px); }
+  #vdate, #vtime { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #vdate { font-size: 14px; }
+  #vtime { font-size: 12px; }
+}
+
+/* 縦長のスマホでは情報パネルを下からのシートに */
+@media (max-width: 600px) {
+  #info {
+    top: auto;
+    left: calc(var(--sl) + 8px);
+    right: calc(var(--sr) + 8px);
+    bottom: calc(var(--sb) + 8px);
+    width: auto;
+    max-height: 55%;
+    padding: 16px;
+    border-radius: 18px;
+  }
+  @keyframes pop2 { from { opacity: 0; transform: translateY(20px); } }
+  #viewer.info-open #vfoot { opacity: 0; }
+  #empty .note { font-size: 12px; }
+}
+
+/* 幅の狭い iPhone (SE など) ではロゴを省略 */
+@media (max-width: 360px) {
+  .logo { display: none; }
+  .btn { padding: 0 9px; }
+}

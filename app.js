@@ -7,6 +7,8 @@
   const THUMB_SIZE = 400;      // サムネイルの短辺(px)
   const THUMB_QUALITY = 0.8;
   const CELL_SIZES = [110, 160, 230];
+  const CELL_SIZES_PHONE = [70, 96, 150]; // iPhone 縦: 4列 / 3列 / 2列
+  const phoneMQ = matchMedia('(max-width: 600px)');
 
   const $ = (s) => document.querySelector(s);
   const grid = $('#grid');
@@ -294,8 +296,12 @@
   // 表示サイズ切替（3段階、端末に記憶）
   let sizeIdx = +(localStorage.getItem('cellSize') ?? 1);
   if (!(sizeIdx in CELL_SIZES)) sizeIdx = 1;
-  const applySize = () => document.documentElement.style.setProperty('--cell', `${CELL_SIZES[sizeIdx]}px`);
+  const applySize = () => {
+    const sizes = phoneMQ.matches ? CELL_SIZES_PHONE : CELL_SIZES;
+    document.documentElement.style.setProperty('--cell', `${sizes[sizeIdx]}px`);
+  };
   applySize();
+  phoneMQ.addEventListener('change', applySize);
   sizeBtn.addEventListener('click', () => {
     sizeIdx = (sizeIdx + 1) % CELL_SIZES.length;
     localStorage.setItem('cellSize', sizeIdx);
@@ -504,6 +510,7 @@
   async function updateInfo() {
     infoPanel.hidden = !infoOpen;
     infoBtn.classList.toggle('on', infoOpen);
+    viewer.classList.toggle('info-open', infoOpen);
     if (!infoOpen) return;
     const it = items[index];
     if (!it) return;
