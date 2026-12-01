@@ -82,9 +82,9 @@
     await txDone(t);
   }
 
-  /* ================= EXIF 撮影日時 ================= */
-  // JPEG の Exif から DateTimeOriginal を読む（必要最小限の実装）
-  async function exifDate(blob) {
+  /* ================= EXIF ================= */
+  // JPEG の Exif (APP1) を読む軽量パーサ。{ ifd0, exif, gps } を返す。
+  async function readExif(blob) {
     try {
       const v = new DataView(await blob.slice(0, 256 * 1024).arrayBuffer());
       if (v.getUint16(0) !== 0xFFD8) return null;
@@ -99,47 +99,68 @@
     } catch { /* 読めなければ null */ }
     return null;
   }
+  const TYPE_SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
   function readTiff(v, t) {
     const le = v.getUint16(t) === 0x4949;
     const u16 = (p) => v.getUint16(p, le);
     const u32 = (p) => v.getUint32(p, le);
-    const str = (p, n) => { let s = ''; for (let i = 0; i < n - 1; i++) s += String.fromCharCode(v.getUint8(p + i)); return s; };
+    const value = (e) => {
+      const type = u16(e + 2), count = u32(e + 4);
+      const size = (TYPE_SIZE[type] || 1) * count;
+      const p = size <= 4 ? e + 8 : t + u32(e + 8);
+      if (p + size > v.byteLength) return undefined;
+      const arr = [];
+      for (let i = 0; i < count && i < 64; i++) {
+        switch (type) {
+          case 2: { // ASCII は文字列で返す
+            let s = '';
+            for (let j = 0; j < count; j++) { const c = v.getUint8(p + j); if (!c) break; s += String.fromCharCode(c); }
+            try { s = decodeURIComponent(escape(s)); } catch {}
+            return s.trim();
+          }
+          case 1: case 7: arr.push(v.getUint8(p + i)); break;
+          case 3: arr.push(u16(p + i * 2)); break;
+          case 4: arr.push(u32(p + i * 4)); break;
+          case 9: arr.push(v.getInt32(p + i * 4, le)); break;
+          case 5: { const d = u32(p + i * 8 + 4); arr.push(d ? u32(p + i * 8) / d : 0); break; }
+          case 10: { const d = v.getInt32(p + i * 8 + 4, le); arr.push(d ? v.getInt32(p + i * 8, le) / d : 0); break; }
+          default: return undefined;
+        }
+      }
+      return arr.length === 1 ? arr[0] : arr;
+    };
     const ifd = (off) => {
       const out = {};
+      if (!off || t + off + 2 > v.byteLength) return out;
       const n = u16(t + off);
       for (let i = 0; i < n; i++) {
         const e = t + off + 2 + i * 12;
-        const tag = u16(e), type = u16(e + 2), count = u32(e + 4);
-        if (type === 2 && count > 4) out[tag] = str(t + u32(e + 8), count);
-        else if (type === 4) out[tag] = u32(e + 8);
+        if (e + 12 > v.byteLength) break;
+        out[u16(e)] = value(e);
       }
       return out;
     };
     const ifd0 = ifd(u32(t + 4));
-    const exif = ifd0[0x8769] ? ifd(ifd0[0x8769]) : {};
-    const s = exif[0x9003] || exif[0x9004] || ifd0[0x0132];
-    const m = s && s.match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
-    if (!m) return null;
-    const d = new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
-    return Number.isFinite(d) && m[1] !== '0000' ? d : null;
+    return { ifd0, exif: ifd(ifd0[0x8769]), gps: ifd(ifd0[0x8825]) };
   }
+  function exifTime(x) {
+    const s = x && (x.exif[0x9003] || x.exif[0x9004] || x.ifd0[0x0132]);
+    const m = typeof s === 'string' && s.match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
+    if (!m || m[1] === '0000') return null;
+    const d = new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
+    return Number.isFinite(d) ? d : null;
+  }
+  const exifDate = async (blob) => exifTime(await readExif(blob));
 
   /* ================= 日付の表示 ================= */
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
-  const dayKey = (t) => { const d = new Date(t); return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); };
-  function dayLabel(t) {
-    const d = new Date(t), now = new Date();
-    const today = dayKey(now), k = dayKey(t);
-    if (k === today) return '今日';
-    if (k === dayKey(now.getTime() - 864e5)) return '昨日';
-    const md = `${d.getMonth() + 1}月${d.getDate()}日（${WD[d.getDay()]}）`;
-    return d.getFullYear() === now.getFullYear() ? md : `${d.getFullYear()}年${md}`;
-  }
+  const monthKey = (t) => { const d = new Date(t); return d.getFullYear() * 100 + d.getMonth(); };
+  const monthLabel = (t) => { const d = new Date(t); return `${d.getFullYear()}年${d.getMonth() + 1}月`; };
   const fullDate = (t) => { const d = new Date(t); return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${WD[d.getDay()]}曜日`; };
   const timeStr = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
   /* ================= 状態 ================= */
-  let items = [];             // { id, date } 撮影日の新しい順
+  let items = [];             // { id, date } 撮影日の古い順
   let ids = [];               // items の id だけ
   const metaById = new Map();
   const sigs = new Set();     // 重複取り込み防止
@@ -149,7 +170,7 @@
   const selected = new Set();
 
   const sortItems = () => {
-    items.sort((a, b) => b.date - a.date || b.id - a.id);
+    items.sort((a, b) => a.date - b.date || a.id - b.id);
     ids = items.map((x) => x.id);
   };
 
@@ -206,20 +227,20 @@
     cells.delete(id);
   }
 
-  // 日付ごとのセクションに並べ直す（既存のセルは再利用）
+  // 月ごとのセクションに並べ直す（既存のセルは再利用）
   function render() {
     const frag = document.createDocumentFragment();
     let key = null, tiles = null, small = null, n = 0;
     const flush = () => { if (small) small.textContent = `${n}枚`; };
     for (const it of items) {
-      const k = dayKey(it.date);
+      const k = monthKey(it.date);
       if (k !== key) {
         flush();
         key = k; n = 0;
         const sec = document.createElement('section');
         sec.className = 'day';
         const h = document.createElement('h2');
-        h.textContent = dayLabel(it.date);
+        h.textContent = monthLabel(it.date);
         small = document.createElement('small');
         h.appendChild(small);
         tiles = document.createElement('div');
@@ -423,6 +444,117 @@
     if (old) setTimeout(() => URL.revokeObjectURL(old), 600);
   }
 
+  /* ---- 情報パネル（Exif） ---- */
+  const infoPanel = $('#info');
+  const infoBtn = $('#infoBtn');
+  let infoOpen = localStorage.getItem('infoOpen') === '1';
+  let infoToken = 0;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const first = (x) => (Array.isArray(x) ? x[0] : x);
+
+  // JPEG(SOF) / PNG(IHDR) のヘッダから画素数を読む
+  async function imageSize(blob) {
+    try {
+      const v = new DataView(await blob.slice(0, 512 * 1024).arrayBuffer());
+      if (v.getUint32(0) === 0x89504E47) return [v.getUint32(16), v.getUint32(20)];
+      if (v.getUint16(0) !== 0xFFD8) return null;
+      let o = 2;
+      while (o + 9 < v.byteLength) {
+        const m = v.getUint16(o);
+        if ((m & 0xFF00) !== 0xFF00) return null;
+        if (m >= 0xFFC0 && m <= 0xFFCF && m !== 0xFFC4 && m !== 0xFFC8 && m !== 0xFFCC) return [v.getUint16(o + 7), v.getUint16(o + 5)];
+        o += 2 + v.getUint16(o + 2);
+      }
+    } catch {}
+    return null;
+  }
+
+  const fmtBytes = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+  const fmtNum = (n, d = 1) => String(+n.toFixed(d));
+  function fmtExposure(t) {
+    if (!t) return null;
+    return t >= 1 ? `${fmtNum(t)} 秒` : `1/${Math.round(1 / t)} 秒`;
+  }
+  function gpsDeg(dms, ref) {
+    if (!Array.isArray(dms) || dms.length < 3) return null;
+    const d = dms[0] + dms[1] / 60 + dms[2] / 3600;
+    return /[SW]/.test(ref || '') ? -d : d;
+  }
+
+  async function updateInfo() {
+    infoPanel.hidden = !infoOpen;
+    infoBtn.classList.toggle('on', infoOpen);
+    if (!infoOpen) return;
+    const it = items[index];
+    if (!it) return;
+    const tok = ++infoToken;
+    const d = await db();
+    const rec = await reqP(d.transaction('photos').objectStore('photos').get(it.id)).catch(() => null);
+    if (tok !== infoToken || !rec) return;
+    const blob = rec.blob;
+    const [x, size] = await Promise.all([readExif(blob), imageSize(blob)]);
+    if (tok !== infoToken) return;
+
+    const i0 = (x && x.ifd0) || {}, ex = (x && x.exif) || {}, gps = (x && x.gps) || {};
+    let html = `<div class="i-head"><div class="i-date">${esc(fullDate(it.date))}</div><div class="i-time">${esc(timeStr(it.date))}</div></div>`;
+
+    // カメラ・撮影設定
+    const make = i0[0x010F], model = i0[0x0110];
+    const camera = model ? (make && !model.startsWith(make) ? `${make} ${model}` : model) : make;
+    const lens = ex[0xA434];
+    const chips = [];
+    const iso = first(ex[0x8827]);
+    if (iso) chips.push(`ISO ${iso}`);
+    const focal = ex[0x920A], f35 = first(ex[0xA405]);
+    if (focal) chips.push(`${fmtNum(focal)} mm`);
+    if (f35 && Math.round(focal) !== f35) chips.push(`35mm換算 ${f35} mm`);
+    const fn = ex[0x829D];
+    if (fn) chips.push(`ƒ${fn.toFixed(1)}`);
+    const exp = fmtExposure(ex[0x829A]);
+    if (exp) chips.push(exp);
+    const bias = ex[0x9204];
+    if (typeof bias === 'number') chips.push(`${bias > 0 ? '+' : bias < 0 ? '−' : '±'}${fmtNum(Math.abs(bias))} EV`);
+
+    if (camera || lens || chips.length) {
+      html += '<div class="i-cam">';
+      html += `<div class="i-model">${esc(camera || '不明なカメラ')}</div>`;
+      if (lens) html += `<div class="i-lens">${esc(lens)}</div>`;
+      if (chips.length) html += `<div class="i-chips">${chips.map((c) => `<span>${esc(c)}</span>`).join('')}</div>`;
+      html += '</div>';
+    } else {
+      html += '<div class="i-none">カメラ情報がありません</div>';
+    }
+
+    // ファイル情報など
+    const rows = [];
+    if (rec.name) rows.push(['ファイル名', rec.name]);
+    let wh = size;
+    if (wh && [5, 6, 7, 8].includes(first(i0[0x0112]))) wh = [wh[1], wh[0]]; // 回転を考慮
+    if (wh) rows.push(['解像度', `${wh[0]} × ${wh[1]}（${fmtNum((wh[0] * wh[1]) / 1e6)} MP）`]);
+    rows.push(['サイズ', fmtBytes(blob.size)]);
+    if (blob.type) rows.push(['形式', blob.type.replace('image/', '').toUpperCase()]);
+    const flash = first(ex[0x9209]);
+    if (typeof flash === 'number') rows.push(['フラッシュ', flash & 1 ? '発光' : '非発光']);
+    const wb = first(ex[0xA403]);
+    if (typeof wb === 'number') rows.push(['ホワイトバランス', wb ? 'マニュアル' : 'オート']);
+    if (i0[0x0131]) rows.push(['ソフトウェア', i0[0x0131]]);
+    const lat = gpsDeg(gps[2], gps[1]), lon = gpsDeg(gps[4], gps[3]);
+    if (lat != null && lon != null) {
+      let pos = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+      const alt = gps[6];
+      if (typeof alt === 'number') pos += `（標高 ${Math.round(first(gps[5]) === 1 ? -alt : alt)} m）`;
+      rows.push(['位置', pos]);
+    }
+    html += `<dl class="i-rows">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+    infoPanel.innerHTML = html;
+  }
+
+  infoBtn.addEventListener('click', () => {
+    infoOpen = !infoOpen;
+    localStorage.setItem('infoOpen', infoOpen ? '1' : '0');
+    updateInfo();
+  });
+
   function pruneFullUrls() {
     const keep = new Set([ids[index - 1], ids[index], ids[index + 1]]);
     for (const [id, url] of fullUrls) {
@@ -440,6 +572,7 @@
     vtime.textContent = timeStr(it.date);
     vpos.textContent = `${index + 1} / ${ids.length}`;
     setAmbient(it.id);
+    updateInfo();
     pruneFullUrls();
   }
 
@@ -506,7 +639,7 @@
   // ---- ジェスチャー ----
   let ptr = null; // { id, x0, y0, t0, dx, dy, mode }
   viewer.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button') || animating || ptr) return;
+    if (e.target.closest('button, #info') || animating || ptr) return;
     ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), dx: 0, dy: 0, mode: null };
     try { viewer.setPointerCapture(e.pointerId); } catch {}
   });
