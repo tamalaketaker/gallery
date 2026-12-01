@@ -576,6 +576,7 @@
   }
 
   function renderViewer() {
+    resetZoom();
     const s = slides();
     fillSlide(s[0], index - 1);
     fillSlide(s[1], index);
@@ -601,6 +602,8 @@
   function closeViewer() {
     viewer.hidden = true;
     document.body.classList.remove('noscroll');
+    resetZoom();
+    pts.clear(); g = null;
     for (const img of track.querySelectorAll('img')) { img.removeAttribute('src'); img.dataset.id = ''; }
     for (const url of fullUrls.values()) URL.revokeObjectURL(url);
     fullUrls.clear();
@@ -644,37 +647,164 @@
     });
   }
 
+  // ---- ズーム ----
+  const MAX_ZOOM = 6;
+  const DOUBLE_TAP_ZOOM = 2.5;
+  let zs = 1, zx = 0, zy = 0; // 拡大率と平行移動(px)
+  const curImg = () => slides()[1].firstElementChild;
+  const isZoomed = () => zs > 1.01;
+
+  function applyZoom(anim) {
+    const img = curImg();
+    img.style.transition = anim ? 'transform .28s cubic-bezier(.2, .8, .2, 1)' : 'none';
+    img.style.transform = (zs === 1 && !zx && !zy) ? '' : `translate(${zx}px, ${zy}px) scale(${zs})`;
+    viewer.classList.toggle('zoomed', isZoomed());
+  }
+  function resetZoom() {
+    zs = 1; zx = 0; zy = 0;
+    for (const sl of slides()) { const im = sl.firstElementChild; im.style.transition = 'none'; im.style.transform = ''; }
+    viewer.classList.remove('zoomed');
+  }
+  // 画像要素の中心（画面座標）
+  function zoomCenter() {
+    const img = curImg();
+    return { x: img.offsetLeft + img.clientWidth / 2, y: img.offsetTop + img.clientHeight / 2 };
+  }
+  // 拡大時に動かせる範囲（画像の端が画面内に入りすぎないように）
+  function zoomLimits(scale = zs) {
+    const img = curImg();
+    const W = img.clientWidth, H = img.clientHeight;
+    const iw = img.naturalWidth || W, ih = img.naturalHeight || H;
+    const fit = Math.min(W / iw, H / ih);
+    return { x: Math.max(0, (iw * fit * scale - W) / 2), y: Math.max(0, (ih * fit * scale - H) / 2) };
+  }
+  // (px, py) の位置を固定したまま拡大率を変える
+  function zoomTo(scale, px, py) {
+    const c = zoomCenter();
+    const ix = (px - c.x - zx) / zs, iy = (py - c.y - zy) / zs;
+    zs = scale;
+    zx = px - c.x - ix * zs;
+    zy = py - c.y - iy * zs;
+  }
+  // 範囲外なら戻す
+  function settleZoom(anim) {
+    if (zs < 1) zs = 1;
+    if (zs > MAX_ZOOM) { const c = zoomCenter(); zoomTo(MAX_ZOOM, c.x, c.y); }
+    const l = zoomLimits();
+    zx = Math.max(-l.x, Math.min(l.x, zx));
+    zy = Math.max(-l.y, Math.min(l.y, zy));
+    if (!isZoomed()) { zs = 1; zx = 0; zy = 0; }
+    applyZoom(anim);
+  }
+  const rubber = (v, lim) => (v > lim ? lim + (v - lim) * 0.35 : v < -lim ? -lim + (v + lim) * 0.35 : v);
+
   // ---- ジェスチャー ----
-  let ptr = null; // { id, x0, y0, t0, dx, dy, mode }
+  // 1本指: 左右スワイプで前後 / 下スワイプで閉じる / 拡大中は移動
+  // 2本指: ピンチで拡大縮小   ダブルタップ: 拡大 ⇔ 元に戻す
+  const pts = new Map(); // pointerId -> {x, y}
+  let g = null;          // 現在のジェスチャー
+  let lastTap = null, tapTimer = 0;
+
+  function startSingle(x, y) {
+    g = { mode: null, x0: x, y0: y, t0: performance.now(), dx: 0, dy: 0, zx0: zx, zy0: zy };
+  }
+  function startPinch() {
+    const [a, b] = [...pts.values()];
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const c = zoomCenter();
+    g = { mode: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0: zs, ix: (mx - c.x - zx) / zs, iy: (my - c.y - zy) / zs };
+  }
+
   viewer.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button, #info') || animating || ptr) return;
-    ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), dx: 0, dy: 0, mode: null };
+    if (e.target.closest('button, #info') || animating) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { viewer.setPointerCapture(e.pointerId); } catch {}
+    if (pts.size === 1) {
+      startSingle(e.clientX, e.clientY);
+    } else if (pts.size === 2) {
+      if (g && (g.mode === 'x' || g.mode === 'y')) setTrack(0, 0, false); // スワイプ中なら取り消し
+      clearTimeout(tapTimer); lastTap = null;
+      startPinch();
+    }
   });
 
   viewer.addEventListener('pointermove', (e) => {
-    if (!ptr || e.pointerId !== ptr.id) return;
-    ptr.dx = e.clientX - ptr.x0;
-    ptr.dy = e.clientY - ptr.y0;
-    if (!ptr.mode && Math.hypot(ptr.dx, ptr.dy) > 8) {
-      ptr.mode = Math.abs(ptr.dx) > Math.abs(ptr.dy) ? 'x' : (ptr.dy > 0 ? 'y' : 'none');
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!g) return;
+
+    if (g.mode === 'pinch') {
+      if (pts.size < 2) return;
+      const [a, b] = [...pts.values()];
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      let sc = g.s0 * Math.hypot(a.x - b.x, a.y - b.y) / g.d0;
+      if (sc > MAX_ZOOM) sc = MAX_ZOOM * Math.pow(sc / MAX_ZOOM, 0.3);
+      if (sc < 1) sc = Math.pow(sc, 0.5);
+      const c = zoomCenter();
+      zs = sc;
+      zx = mx - c.x - g.ix * zs;
+      zy = my - c.y - g.iy * zs;
+      applyZoom(false);
+      return;
     }
-    if (ptr.mode === 'x') {
-      let dx = ptr.dx;
+
+    g.dx = e.clientX - g.x0;
+    g.dy = e.clientY - g.y0;
+    if (!g.mode && Math.hypot(g.dx, g.dy) > 8) {
+      g.mode = isZoomed() ? 'pan' : Math.abs(g.dx) > Math.abs(g.dy) ? 'x' : (g.dy > 0 ? 'y' : 'none');
+    }
+    if (g.mode === 'pan') {
+      const l = zoomLimits();
+      zx = rubber(g.zx0 + g.dx, l.x);
+      zy = rubber(g.zy0 + g.dy, l.y);
+      applyZoom(false);
+    } else if (g.mode === 'x') {
+      let dx = g.dx;
       const atEdge = (dx > 0 && index === 0) || (dx < 0 && index === ids.length - 1);
       if (atEdge) dx *= 0.3; // 端では抵抗
       setTrack(dx, 0, false);
-    } else if (ptr.mode === 'y') {
-      setTrack(ptr.dx * 0.5, Math.max(0, ptr.dy), false);
+    } else if (g.mode === 'y') {
+      setTrack(g.dx * 0.5, Math.max(0, g.dy), false);
     }
   });
 
+  function handleTap(x, y) {
+    const now = performance.now();
+    if (lastTap && now - lastTap.t < 300 && Math.hypot(x - lastTap.x, y - lastTap.y) < 40) {
+      clearTimeout(tapTimer); lastTap = null;
+      if (isZoomed()) { zs = 1; zx = 0; zy = 0; applyZoom(true); }
+      else { zoomTo(DOUBLE_TAP_ZOOM, x, y); settleZoom(true); }
+      return;
+    }
+    lastTap = { t: now, x, y };
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => { lastTap = null; viewer.classList.toggle('hide-ui'); }, 300); // タップで UI 表示切替
+  }
+
   function endPointer(e) {
-    if (!ptr || e.pointerId !== ptr.id) return;
-    const p = ptr; ptr = null;
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (!g) return;
+
+    if (g.mode === 'pinch') {
+      if (pts.size === 1) { // 残った指で続けて移動できるように
+        const [p] = pts.values();
+        startSingle(p.x, p.y);
+        g.mode = 'pan';
+      } else if (pts.size === 0) {
+        g = null;
+        settleZoom(true);
+      }
+      return;
+    }
+    if (pts.size > 0) return;
+
+    const p = g; g = null;
     const dt = performance.now() - p.t0;
     const w = viewer.clientWidth;
-    if (p.mode === 'x') {
+    if (p.mode === 'pan') {
+      settleZoom(true);
+    } else if (p.mode === 'x') {
       const v = p.dx / dt; // px/ms
       if (p.dx < -w * 0.2 || v < -0.4) go(1);
       else if (p.dx > w * 0.2 || v > 0.4) go(-1);
@@ -683,13 +813,32 @@
       if (p.dy > 120 || p.dy / dt > 0.5) closeViewer();
       else animate(0, 0, 'px');
     } else if (!p.mode && e.type === 'pointerup' && dt < 300) {
-      viewer.classList.toggle('hide-ui'); // タップで UI 表示切替
+      handleTap(e.clientX, e.clientY);
     } else {
+      settleZoom(true);
       animate(0, 0, 'px');
     }
   }
   viewer.addEventListener('pointerup', endPointer);
   viewer.addEventListener('pointercancel', endPointer);
+
+  // トラックパッドのピンチ（ctrl+ホイール）と2本指スクロール
+  viewer.addEventListener('wheel', (e) => {
+    if (e.target.closest('#info')) return;
+    e.preventDefault();
+    if (e.ctrlKey) {
+      const sc = Math.max(1, Math.min(MAX_ZOOM, zs * Math.exp(-e.deltaY * 0.01)));
+      zoomTo(sc, e.clientX, e.clientY);
+      settleZoom(false);
+    } else if (isZoomed()) {
+      zx -= e.deltaX; zy -= e.deltaY;
+      settleZoom(false);
+    }
+  }, { passive: false });
+
+  // iOS Safari の標準ピンチ（ページ全体の拡大）を止める
+  document.addEventListener('gesturestart', (e) => { if (!viewer.hidden) e.preventDefault(); });
+  viewer.addEventListener('touchmove', (e) => { if (!e.target.closest('#info')) e.preventDefault(); }, { passive: false });
 
   $('#closeBtn').addEventListener('click', closeViewer);
 
