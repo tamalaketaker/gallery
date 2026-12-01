@@ -459,7 +459,8 @@
   /* ---- 情報パネル（Exif） ---- */
   const infoPanel = $('#info');
   const infoBtn = $('#infoBtn');
-  let infoOpen = localStorage.getItem('infoOpen') === '1';
+  let infoOpen = false; // 全画面を開いた時点では表示しない
+  localStorage.removeItem('infoOpen'); // 旧バージョンの保存値を削除
   let infoToken = 0;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const first = (x) => (Array.isArray(x) ? x[0] : x);
@@ -562,11 +563,11 @@
     infoPanel.innerHTML = html;
   }
 
-  infoBtn.addEventListener('click', () => {
+  function toggleInfo() {
     infoOpen = !infoOpen;
-    localStorage.setItem('infoOpen', infoOpen ? '1' : '0');
     updateInfo();
-  });
+  }
+  infoBtn.addEventListener('click', toggleInfo);
 
   function pruneFullUrls() {
     const keep = new Set([ids[index - 1], ids[index], ids[index + 1]]);
@@ -594,6 +595,7 @@
     index = i;
     viewer.hidden = false;
     viewer.classList.remove('hide-ui');
+    infoOpen = false;
     document.body.classList.add('noscroll');
     setTrack(0, 0, false);
     renderViewer();
@@ -778,7 +780,7 @@
     }
     lastTap = { t: now, x, y };
     clearTimeout(tapTimer);
-    tapTimer = setTimeout(() => { lastTap = null; viewer.classList.toggle('hide-ui'); }, 300); // タップで UI 表示切替
+    tapTimer = setTimeout(() => { lastTap = null; toggleInfo(); }, 300); // タップで Exif 情報の表示切替
   }
 
   function onUp(id, x, y, cancelled) {
