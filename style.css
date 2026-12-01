@@ -178,7 +178,7 @@ body.selecting .cell.sel img { opacity: .55; transform: scale(.92); border-radiu
 #empty[hidden] { display: none; }
 .illust { width: 260px; height: 195px; margin-bottom: 8px; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, .55)); animation: float 6s ease-in-out infinite; }
 @keyframes float { 50% { transform: translateY(-8px); } }
-#empty h2 { margin: 8px 0 4px; font-size: 28px; color: var(--fg); letter-spacing: -.01em; }
+#empty h2 { margin: 8px 0 24px; font-size: 28px; color: var(--fg); letter-spacing: -.01em; }
 #empty p { margin: 0 0 28px; font-size: 16px; }
 #empty .note {
   margin-top: 28px;
