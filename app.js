@@ -715,22 +715,22 @@
     g = { mode: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0: zs, ix: (mx - c.x - zx) / zs, iy: (my - c.y - zy) / zs };
   }
 
-  viewer.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button, #info') || animating) return;
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    try { viewer.setPointerCapture(e.pointerId); } catch {}
+  // 指・マウス共通の処理（id ごとに down / move / up を受け取る）
+  function onDown(id, x, y) {
+    if (animating || pts.size >= 2) return;
+    pts.set(id, { x, y });
     if (pts.size === 1) {
-      startSingle(e.clientX, e.clientY);
-    } else if (pts.size === 2) {
+      startSingle(x, y);
+    } else {
       if (g && (g.mode === 'x' || g.mode === 'y')) setTrack(0, 0, false); // スワイプ中なら取り消し
       clearTimeout(tapTimer); lastTap = null;
       startPinch();
     }
-  });
+  }
 
-  viewer.addEventListener('pointermove', (e) => {
-    if (!pts.has(e.pointerId)) return;
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  function onMove(id, x, y) {
+    if (!pts.has(id)) return;
+    pts.set(id, { x, y });
     if (!g) return;
 
     if (g.mode === 'pinch') {
@@ -748,8 +748,8 @@
       return;
     }
 
-    g.dx = e.clientX - g.x0;
-    g.dy = e.clientY - g.y0;
+    g.dx = x - g.x0;
+    g.dy = y - g.y0;
     if (!g.mode && Math.hypot(g.dx, g.dy) > 8) {
       g.mode = isZoomed() ? 'pan' : Math.abs(g.dx) > Math.abs(g.dy) ? 'x' : (g.dy > 0 ? 'y' : 'none');
     }
@@ -766,7 +766,7 @@
     } else if (g.mode === 'y') {
       setTrack(g.dx * 0.5, Math.max(0, g.dy), false);
     }
-  });
+  }
 
   function handleTap(x, y) {
     const now = performance.now();
@@ -781,9 +781,9 @@
     tapTimer = setTimeout(() => { lastTap = null; viewer.classList.toggle('hide-ui'); }, 300); // タップで UI 表示切替
   }
 
-  function endPointer(e) {
-    if (!pts.has(e.pointerId)) return;
-    pts.delete(e.pointerId);
+  function onUp(id, x, y, cancelled) {
+    if (!pts.has(id)) return;
+    pts.delete(id);
     if (!g) return;
 
     if (g.mode === 'pinch') {
@@ -812,15 +812,47 @@
     } else if (p.mode === 'y') {
       if (p.dy > 120 || p.dy / dt > 0.5) closeViewer();
       else animate(0, 0, 'px');
-    } else if (!p.mode && e.type === 'pointerup' && dt < 300) {
-      handleTap(e.clientX, e.clientY);
+    } else if (!p.mode && !cancelled && dt < 300) {
+      handleTap(x, y);
     } else {
       settleZoom(true);
       animate(0, 0, 'px');
     }
   }
-  viewer.addEventListener('pointerup', endPointer);
-  viewer.addEventListener('pointercancel', endPointer);
+
+  const ignoreTarget = (t) => t.closest('button, #info');
+
+  // ---- タッチ（iPhone / iPad）: Touch Events を使う ----
+  // iOS Safari では 2 本指の Pointer Events が標準ピンチに取られて途中で止まるため。
+  const HAS_TOUCH = 'ontouchstart' in window;
+  if (HAS_TOUCH) {
+    viewer.addEventListener('touchstart', (e) => {
+      if (ignoreTarget(e.target)) return;
+      e.preventDefault(); // 標準のダブルタップ拡大・ピンチ拡大を止める
+      for (const t of e.changedTouches) onDown(t.identifier, t.clientX, t.clientY);
+    }, { passive: false });
+    viewer.addEventListener('touchmove', (e) => {
+      if (e.target.closest('#info')) return; // 情報パネルはスクロールさせる
+      e.preventDefault();
+      for (const t of e.changedTouches) onMove(t.identifier, t.clientX, t.clientY);
+    }, { passive: false });
+    const touchEnd = (e) => {
+      for (const t of e.changedTouches) onUp(t.identifier, t.clientX, t.clientY, e.type === 'touchcancel');
+    };
+    viewer.addEventListener('touchend', touchEnd);
+    viewer.addEventListener('touchcancel', touchEnd);
+  }
+
+  // ---- マウス・トラックパッド・ペン（タッチ以外）: Pointer Events ----
+  const usePointer = (e) => !(HAS_TOUCH && e.pointerType === 'touch');
+  viewer.addEventListener('pointerdown', (e) => {
+    if (!usePointer(e) || ignoreTarget(e.target)) return;
+    try { viewer.setPointerCapture(e.pointerId); } catch {}
+    onDown('p' + e.pointerId, e.clientX, e.clientY);
+  });
+  viewer.addEventListener('pointermove', (e) => { if (usePointer(e)) onMove('p' + e.pointerId, e.clientX, e.clientY); });
+  viewer.addEventListener('pointerup', (e) => { if (usePointer(e)) onUp('p' + e.pointerId, e.clientX, e.clientY, false); });
+  viewer.addEventListener('pointercancel', (e) => { if (usePointer(e)) onUp('p' + e.pointerId, e.clientX, e.clientY, true); });
 
   // トラックパッドのピンチ（ctrl+ホイール）と2本指スクロール
   viewer.addEventListener('wheel', (e) => {
@@ -836,9 +868,26 @@
     }
   }, { passive: false });
 
-  // iOS Safari の標準ピンチ（ページ全体の拡大）を止める
-  document.addEventListener('gesturestart', (e) => { if (!viewer.hidden) e.preventDefault(); });
-  viewer.addEventListener('touchmove', (e) => { if (!e.target.closest('#info')) e.preventDefault(); }, { passive: false });
+  // Safari のジェスチャーイベント（iPad / Mac のトラックパッドでのピンチ）
+  let gs0 = 0;
+  document.addEventListener('gesturestart', (e) => {
+    if (viewer.hidden) return;
+    e.preventDefault(); // ページ全体の拡大を止める
+    gs0 = pts.size === 0 ? zs : 0; // 指で操作中なら Touch Events 側で処理する
+  });
+  document.addEventListener('gesturechange', (e) => {
+    if (viewer.hidden) return;
+    e.preventDefault();
+    if (!gs0) return;
+    const sc = Math.max(1, Math.min(MAX_ZOOM, gs0 * e.scale));
+    zoomTo(sc, e.clientX, e.clientY);
+    settleZoom(false);
+  });
+  document.addEventListener('gestureend', (e) => {
+    if (viewer.hidden) return;
+    e.preventDefault();
+    if (gs0) { gs0 = 0; settleZoom(true); }
+  });
 
   $('#closeBtn').addEventListener('click', closeViewer);
 
