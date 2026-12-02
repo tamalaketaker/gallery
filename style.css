@@ -414,3 +414,142 @@ body.selecting .cell.sel img { opacity: .55; transform: scale(.92); border-radiu
   .logo { display: none; }
   .btn { padding: 0 9px; }
 }
+
+/* ================= complex: タイトル ================= */
+#title .sub {
+  font-weight: 600;
+  background: linear-gradient(90deg, #64d2ff, #bf5af2);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ================= complex: 写真の白い枠 ================= */
+.cell {
+  padding: 4px;
+  background: transparent;
+  border: 1.5px solid rgba(255, 255, 255, .92);
+  border-radius: 4px;
+}
+.cell img { border-radius: 1px; background: var(--surface); }
+body.selecting .cell::after { right: 10px; bottom: 10px; }
+.tiles { gap: calc(var(--gap) + 4px); }
+
+/* ================= complex: タグクラウド ================= */
+#tagcloud {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 14px calc(var(--sr) + 16px) 2px calc(var(--sl) + 16px);
+}
+#tagcloud[hidden] { display: none; }
+.tag {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 999px;
+  padding: .25em .8em;
+  display: inline-flex;
+  align-items: baseline;
+  gap: .4em;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--fg);
+  background: rgba(118, 118, 128, .16);
+  cursor: pointer;
+  transition: transform .15s, background .15s;
+}
+.tag small { font-size: 11px; font-weight: 600; color: var(--muted); }
+.tag:active { transform: scale(.94); }
+.tag.on { background: #fff; color: #000; border-color: #fff; }
+.tag.on small { color: #555; }
+.nomatch { color: var(--muted); text-align: center; padding: 12vh 16px; }
+
+/* 選択モードのタグメニュー */
+#tagMenu {
+  position: fixed;
+  z-index: 30;
+  top: calc(var(--st) + 62px);
+  right: calc(var(--sr) + 16px);
+  min-width: 180px;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(36, 36, 40, .9);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: .5px solid rgba(255, 255, 255, .12);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .5);
+  animation: pop2 .2s ease-out;
+}
+#tagMenu[hidden] { display: none; }
+.tagopt {
+  appearance: none;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.tagopt:active { background: rgba(255, 255, 255, .08); }
+.tagopt i {
+  width: 20px; height: 20px;
+  border-radius: 6px;
+  border: 2px solid rgba(255, 255, 255, .6);
+  flex: none;
+}
+.tagopt.on i {
+  border-color: var(--accent);
+  background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat;
+}
+.tagopt.some i { border-color: var(--accent); background: linear-gradient(var(--accent), var(--accent)) center / 10px 2.5px no-repeat; }
+
+/* 全画面のタグ */
+#vfoot { flex-direction: column; gap: 10px; }
+#vtags { display: flex; gap: 8px; pointer-events: auto; }
+.vtag {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, .35);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(30, 30, 32, .55);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  cursor: pointer;
+}
+.vtag.on { background: #fff; color: #000; border-color: #fff; }
+.vtag:active { transform: scale(.94); }
+#viewer.info-open #vfoot { pointer-events: none; }
+#viewer.info-open #vtags { pointer-events: none; }
+
+@media (max-width: 600px), (max-height: 500px) {
+  .cell { padding: 2.5px; border-width: 1px; border-radius: 3px; }
+  .tiles { gap: calc(var(--gap) + 3px); }
+  #tagcloud { padding: 10px calc(var(--sr) + 10px) 0 calc(var(--sl) + 10px); gap: 6px 8px; }
+  #tagMenu { top: calc(var(--st) + 50px); right: calc(var(--sr) + 10px); }
+  .vtag { padding: 5px 12px; font-size: 13px; }
+}
+
+/* iPhone: 「complex」を2行目に表示（枚数表示の代わり） */
+@media (max-width: 600px) {
+  #title { line-height: 1.05; }
+  #title .sub { display: block; font-size: 12px; letter-spacing: .02em; }
+  #count { display: none; }
+}
+@media (max-width: 600px) {
+  body.selecting .brand { display: none; } /* 選択モード中はボタンを優先 */
+}
