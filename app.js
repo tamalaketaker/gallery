@@ -177,7 +177,16 @@
   // 並び順: 'asc' = 古い順 / 'desc' = 新しい順（端末に記憶）
   let order = localStorage.getItem('order') === 'desc' ? 'desc' : 'asc';
   // タグ
-  const TAGS = ['鳥', '風景', '白黒'];
+  // タグの一覧は端末(localStorage)に保存。写真ごとのタグは IndexedDB の meta.tags
+  const DEFAULT_TAGS = ['鳥', '風景', '白黒'];
+  let TAGS = (() => {
+    try {
+      const v = JSON.parse(localStorage.getItem('tagList'));
+      if (Array.isArray(v)) return v.filter((x) => typeof x === 'string' && x);
+    } catch {}
+    return DEFAULT_TAGS.slice();
+  })();
+  const saveTags = () => localStorage.setItem('tagList', JSON.stringify(TAGS));
   let activeTag = null;       // 絞り込み中のタグ（null = すべて）
   const tagsOf = (id) => (metaById.get(id) && metaById.get(id).tags) || [];
 
@@ -324,6 +333,77 @@
       await putMeta(m).catch(() => {});
     }
   }
+  // 新しいタグを作る（名前を入力）。作ったタグ名を返す
+  function askNewTag() {
+    let name = prompt('新しいタグの名前を入力してください（20文字まで）');
+    if (name == null) return null;
+    name = name.replace(/^[#＃\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+    if (!name) return null;
+    if (!TAGS.includes(name)) { TAGS.push(name); saveTags(); }
+    return name;
+  }
+
+  // タグを削除（付いている写真からも外す）
+  async function deleteTag(t) {
+    const using = all.filter((x) => tagsOf(x.id).includes(t)).map((x) => x.id);
+    const msg = `タグ「#${t}」を削除しますか？` + (using.length ? `\n${using.length}枚の写真からも外れます。` : '');
+    if (!confirm(msg)) return false;
+    await setTag(using, t, false);
+    TAGS = TAGS.filter((x) => x !== t);
+    saveTags();
+    if (activeTag === t) activeTag = null;
+    sortItems();
+    render();
+    if (!viewer.hidden) renderViewerTags();
+    return true;
+  }
+
+  // タグメニュー（選択モード・全画面で共通）: タグ一覧 + 新しいタグ + 編集
+  function fillTagMenu(menu, stateOf) {
+    const editing = menu.dataset.edit === '1';
+    menu.replaceChildren();
+    for (const t of TAGS) {
+      const b = document.createElement('button');
+      b.className = 'tagopt ' + (editing ? 'editing' : stateOf(t));
+      b.dataset.tag = t;
+      b.innerHTML = '<i></i><span></span>' + (editing ? '<b class="del">削除</b>' : '');
+      b.querySelector('span').textContent = `#${t}`;
+      menu.appendChild(b);
+    }
+    if (!TAGS.length) {
+      const p = document.createElement('p');
+      p.className = 'tagnone';
+      p.textContent = 'タグがありません';
+      menu.appendChild(p);
+    }
+    const foot = document.createElement('div');
+    foot.className = 'tagfoot';
+    foot.innerHTML = '<button class="tagact" data-act="new"><svg><use href="#i-plus"/></svg><span>新しいタグ</span></button><button class="tagact" data-act="edit"></button>';
+    foot.lastChild.textContent = editing ? '完了' : '編集';
+    if (editing) foot.firstChild.hidden = true;
+    menu.appendChild(foot);
+  }
+  // メニュー内のクリック: toggle(t, forceOn) でタグを付け外し、rerender() で描き直す
+  async function onTagMenuClick(menu, e, toggle, rerender) {
+    const act = e.target.closest('.tagact');
+    if (act) {
+      if (act.dataset.act === 'edit') {
+        menu.dataset.edit = menu.dataset.edit === '1' ? '' : '1';
+      } else {
+        const t = askNewTag();
+        if (t) await toggle(t, true); // 作ったタグはそのまま付ける
+        renderTagCloud();
+      }
+      rerender();
+      return;
+    }
+    const b = e.target.closest('.tagopt');
+    if (!b) return;
+    if (menu.dataset.edit === '1') { await deleteTag(b.dataset.tag); rerender(); return; }
+    await toggle(b.dataset.tag);
+    rerender();
+  }
+
   let renderQueued = false;
   const queueRender = () => {
     if (renderQueued) return;
@@ -421,36 +501,30 @@
 
   // 選択した写真にまとめてタグを付ける / 外す
   function renderTagMenu() {
-    tagMenu.replaceChildren();
     const sel = [...selected];
-    for (const t of TAGS) {
+    fillTagMenu(tagMenu, (t) => {
       const n = sel.filter((id) => tagsOf(id).includes(t)).length;
-      const b = document.createElement('button');
-      b.className = 'tagopt' + (n && n === sel.length ? ' on' : n ? ' some' : '');
-      b.dataset.tag = t;
-      b.innerHTML = '<i></i><span></span>';
-      b.lastChild.textContent = `#${t}`;
-      tagMenu.appendChild(b);
-    }
+      return n && n === sel.length ? 'on' : n ? 'some' : '';
+    });
   }
   tagSelBtn.addEventListener('click', () => {
     tagMenu.hidden = !tagMenu.hidden;
+    tagMenu.dataset.edit = '';
     if (!tagMenu.hidden) renderTagMenu();
   });
-  tagMenu.addEventListener('click', async (e) => {
-    const b = e.target.closest('.tagopt');
-    if (!b) return;
-    const t = b.dataset.tag;
+  tagMenu.addEventListener('click', (e) => onTagMenuClick(tagMenu, e, async (t, forceOn) => {
     const sel = [...selected];
     const allHave = sel.every((id) => tagsOf(id).includes(t));
-    await setTag(sel, t, !allHave); // 全部に付いていれば外す、そうでなければ付ける
-    renderTagMenu();
+    const on = forceOn ?? !allHave; // 全部に付いていれば外す、そうでなければ付ける
+    await setTag(sel, t, on);
     if (activeTag) { sortItems(); render(); } else renderTagCloud();
-    showToast(`${sel.length}枚${allHave ? 'から' : 'に'} #${t} を${allHave ? '外しました' : '付けました'}`);
+    showToast(`${sel.length}枚${on ? 'に' : 'から'} #${t} を${on ? '付けました' : '外しました'}`);
     hideToast(1600);
-  });
+  }, renderTagMenu));
   document.addEventListener('click', (e) => {
-    if (!tagMenu.hidden && !e.target.closest('#tagMenu, #tagSelBtn')) tagMenu.hidden = true;
+    // 描き直しで要素が入れ替わっても判定できるよう composedPath を使う
+    const inside = e.composedPath().some((n) => n.id === 'tagMenu' || n.id === 'tagSelBtn');
+    if (!tagMenu.hidden && !inside) tagMenu.hidden = true;
   });
 
   deleteSelBtn.addEventListener('click', async () => {
@@ -728,33 +802,23 @@
   // 「タグ追加」を押したときに出てくるタグの一覧
   function renderVtagMenu() {
     const mine = tagsOf(ids[index]);
-    vtagMenu.replaceChildren();
-    for (const t of TAGS) {
-      const b = document.createElement('button');
-      b.className = 'tagopt' + (mine.includes(t) ? ' on' : '');
-      b.dataset.tag = t;
-      b.innerHTML = '<i></i><span></span>';
-      b.lastChild.textContent = `#${t}`;
-      vtagMenu.appendChild(b);
-    }
+    fillTagMenu(vtagMenu, (t) => (mine.includes(t) ? 'on' : ''));
   }
   function setVtagMenu(open) {
     vtagMenu.hidden = !open;
+    vtagMenu.dataset.edit = '';
     if (open) renderVtagMenu();
     $('#vtagAdd')?.classList.toggle('open', open);
   }
   vtags.addEventListener('click', (e) => {
     if (e.target.closest('#vtagAdd')) setVtagMenu(vtagMenu.hidden);
   });
-  vtagMenu.addEventListener('click', async (e) => {
-    const b = e.target.closest('.tagopt');
-    if (!b) return;
-    const id = ids[index], t = b.dataset.tag;
-    await setTag([id], t, !tagsOf(id).includes(t));
+  vtagMenu.addEventListener('click', (e) => onTagMenuClick(vtagMenu, e, async (t, forceOn) => {
+    const id = ids[index];
+    await setTag([id], t, forceOn ?? !tagsOf(id).includes(t));
     tagsChanged = true;
-    renderViewerTags(); // メニューは開いたまま（続けて選べる）
     renderTagCloud();
-  });
+  }, renderViewerTags)); // メニューは開いたまま（続けて選べる）
 
   function closeViewer() {
     viewer.hidden = true;
@@ -996,7 +1060,7 @@
       for (const t of e.changedTouches) onDown(t.identifier, t.clientX, t.clientY);
     }, { passive: false });
     viewer.addEventListener('touchmove', (e) => {
-      if (e.target.closest('#info')) return; // 情報パネルはスクロールさせる
+      if (e.target.closest('#info, #vtagMenu')) return; // 情報パネル・タグメニューはスクロールさせる
       e.preventDefault();
       for (const t of e.changedTouches) onMove(t.identifier, t.clientX, t.clientY);
     }, { passive: false });
@@ -1093,6 +1157,8 @@
         sigs.add(m.sig);
         if (!m.date) missing.push(m);
         all.push({ id: m.id, date: m.date || m.added });
+        // 写真に付いているのに一覧にないタグは一覧へ戻す
+        for (const t of m.tags || []) if (!TAGS.includes(t)) { TAGS.push(t); saveTags(); }
       }
       sortItems();
       render();
