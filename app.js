@@ -7,7 +7,7 @@
   const THUMB_SIZE = 400;      // サムネイルの短辺(px)
   const THUMB_QUALITY = 0.8;
   const CELL_SIZES = [110, 160, 230];
-  const CELL_SIZES_PHONE = [70, 96, 150]; // iPhone 縦: 4列 / 3列 / 2列
+  const CELL_SIZES_PHONE = [66, 90, 150]; // iPhone 縦: 4列 / 3列 / 2列
   const phoneMQ = matchMedia('(max-width: 600px)');
 
   const $ = (s) => document.querySelector(s);
@@ -734,7 +734,8 @@
       if (typeof alt === 'number') pos += `（標高 ${Math.round(first(gps[5]) === 1 ? -alt : alt)} m）`;
       rows.push(['位置', pos]);
     }
-    html += `<dl class="i-rows">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+    const wraps = new Set(['ファイル名', '位置']); // 長くなる項目だけ折り返す
+    html += `<dl class="i-rows">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd${wraps.has(k) ? ' class="wrap"' : ''}>${esc(v)}</dd>`).join('')}</dl>`;
     infoPanel.innerHTML = html;
   }
 
