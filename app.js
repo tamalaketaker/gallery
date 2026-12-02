@@ -679,6 +679,7 @@
 
   function renderViewer() {
     resetZoom();
+    vtagMenu.hidden = true; // 写真が変わったらタグメニューは閉じる
     const s = slides();
     fillSlide(s[0], index - 1);
     fillSlide(s[1], index);
@@ -706,24 +707,52 @@
   // 全画面での写真へのタグ付け
   const vtags = $('#vtags');
   let tagsChanged = false;
+  const vtagMenu = $('#vtagMenu');
+  // 下部: 付いているタグ + 「タグ追加」ボタン
   function renderViewerTags() {
     const mine = tagsOf(ids[index]);
     vtags.replaceChildren();
+    for (const t of mine) {
+      const span = document.createElement('span');
+      span.className = 'vtag on';
+      span.textContent = `#${t}`;
+      vtags.appendChild(span);
+    }
+    const add = document.createElement('button');
+    add.className = 'vtag add' + (vtagMenu.hidden ? '' : ' open');
+    add.id = 'vtagAdd';
+    add.innerHTML = '<svg><use href="#i-plus"/></svg><span>タグ追加</span>';
+    vtags.appendChild(add);
+    if (!vtagMenu.hidden) renderVtagMenu();
+  }
+  // 「タグ追加」を押したときに出てくるタグの一覧
+  function renderVtagMenu() {
+    const mine = tagsOf(ids[index]);
+    vtagMenu.replaceChildren();
     for (const t of TAGS) {
       const b = document.createElement('button');
-      b.className = 'vtag' + (mine.includes(t) ? ' on' : '');
+      b.className = 'tagopt' + (mine.includes(t) ? ' on' : '');
       b.dataset.tag = t;
-      b.textContent = `#${t}`;
-      vtags.appendChild(b);
+      b.innerHTML = '<i></i><span></span>';
+      b.lastChild.textContent = `#${t}`;
+      vtagMenu.appendChild(b);
     }
   }
-  vtags.addEventListener('click', async (e) => {
-    const b = e.target.closest('.vtag');
+  function setVtagMenu(open) {
+    vtagMenu.hidden = !open;
+    if (open) renderVtagMenu();
+    $('#vtagAdd')?.classList.toggle('open', open);
+  }
+  vtags.addEventListener('click', (e) => {
+    if (e.target.closest('#vtagAdd')) setVtagMenu(vtagMenu.hidden);
+  });
+  vtagMenu.addEventListener('click', async (e) => {
+    const b = e.target.closest('.tagopt');
     if (!b) return;
     const id = ids[index], t = b.dataset.tag;
     await setTag([id], t, !tagsOf(id).includes(t));
     tagsChanged = true;
-    renderViewerTags();
+    renderViewerTags(); // メニューは開いたまま（続けて選べる）
     renderTagCloud();
   });
 
@@ -909,7 +938,11 @@
     }
     lastTap = { t: now, x, y };
     clearTimeout(tapTimer);
-    tapTimer = setTimeout(() => { lastTap = null; toggleInfo(); }, 300); // タップで Exif 情報の表示切替
+    tapTimer = setTimeout(() => {
+      lastTap = null;
+      if (!vtagMenu.hidden) setVtagMenu(false); // タグメニューが開いていれば閉じるだけ
+      else toggleInfo();                        // タップで Exif 情報の表示切替
+    }, 300);
   }
 
   function onUp(id, x, y, cancelled) {
@@ -951,7 +984,7 @@
     }
   }
 
-  const ignoreTarget = (t) => t.closest('button, #info');
+  const ignoreTarget = (t) => t.closest('button, #info, #vtagMenu');
 
   // ---- タッチ（iPhone / iPad）: Touch Events を使う ----
   // iOS Safari では 2 本指の Pointer Events が標準ピンチに取られて途中で止まるため。
