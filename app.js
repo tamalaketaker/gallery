@@ -16,6 +16,8 @@
   const countEl = $('#count');
   const sizeBtn = $('#sizeBtn');
   const sortBtn = $('#sortBtn');
+  const tagSelBtn = $('#tagSelBtn');
+  const tagMenu = $('#tagMenu');
   const selectBtn = $('#selectBtn');
   const deleteSelBtn = $('#deleteSelBtn');
   const toast = $('#toast');
@@ -162,7 +164,8 @@
   const timeStr = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
   /* ================= 状態 ================= */
-  let items = [];             // { id, date } 撮影日の古い順
+  let all = [];               // 全写真 { id, date }
+  let items = [];             // 表示中（タグで絞り込み・並び順適用済み）
   let ids = [];               // items の id だけ
   const metaById = new Map();
   const sigs = new Set();     // 重複取り込み防止
@@ -173,9 +176,15 @@
 
   // 並び順: 'asc' = 古い順 / 'desc' = 新しい順（端末に記憶）
   let order = localStorage.getItem('order') === 'desc' ? 'desc' : 'asc';
+  // タグ
+  const TAGS = ['鳥', '風景', '白黒'];
+  let activeTag = null;       // 絞り込み中のタグ（null = すべて）
+  const tagsOf = (id) => (metaById.get(id) && metaById.get(id).tags) || [];
+
   const sortItems = () => {
     const dir = order === 'asc' ? 1 : -1;
-    items.sort((a, b) => dir * (a.date - b.date || a.id - b.id));
+    all.sort((a, b) => dir * (a.date - b.date || a.id - b.id));
+    items = activeTag ? all.filter((x) => tagsOf(x.id).includes(activeTag)) : all.slice();
     ids = items.map((x) => x.id);
   };
 
@@ -257,8 +266,63 @@
       n++;
     }
     flush();
+    if (activeTag && !items.length && all.length) {
+      const p = document.createElement('p');
+      p.className = 'nomatch';
+      p.textContent = `「${activeTag}」のタグが付いた写真はありません`;
+      frag.appendChild(p);
+    }
     grid.replaceChildren(frag);
+    renderTagCloud();
     updateUI();
+  }
+
+  /* ================= タグクラウド ================= */
+  const tagCloud = $('#tagcloud');
+  function tagCounts() {
+    const c = Object.fromEntries(TAGS.map((t) => [t, 0]));
+    for (const it of all) for (const t of tagsOf(it.id)) if (t in c) c[t]++;
+    return c;
+  }
+  function renderTagCloud() {
+    tagCloud.hidden = all.length === 0;
+    if (tagCloud.hidden) return;
+    const c = tagCounts();
+    const max = Math.max(1, ...Object.values(c));
+    tagCloud.replaceChildren();
+    const mk = (tag, label, n, size) => {
+      const b = document.createElement('button');
+      b.className = 'tag' + ((activeTag === tag) ? ' on' : '');
+      if (tag) b.dataset.tag = tag;
+      b.style.fontSize = `${size}px`;
+      b.innerHTML = '<span></span><small></small>';
+      b.firstChild.textContent = label;
+      b.lastChild.textContent = n;
+      tagCloud.appendChild(b);
+    };
+    mk(null, 'すべて', all.length, 14);
+    // 枚数が多いタグほど大きく表示
+    for (const t of TAGS) mk(t, `#${t}`, c[t], Math.round(13 + 9 * (c[t] / max)));
+  }
+  tagCloud.addEventListener('click', (e) => {
+    const b = e.target.closest('.tag');
+    if (!b) return;
+    const t = b.dataset.tag || null;
+    activeTag = (t && activeTag !== t) ? t : null;
+    sortItems();
+    render();
+    window.scrollTo({ top: 0 });
+  });
+
+  async function setTag(idList, tag, on) {
+    for (const id of idList) {
+      const m = metaById.get(id);
+      if (!m) continue;
+      const tags = new Set(m.tags || []);
+      if (on) tags.add(tag); else tags.delete(tag);
+      m.tags = TAGS.filter((t) => tags.has(t));
+      await putMeta(m).catch(() => {});
+    }
   }
   let renderQueued = false;
   const queueRender = () => {
@@ -268,12 +332,15 @@
   };
 
   function updateUI() {
-    const n = ids.length;
-    countEl.textContent = n ? `${n}枚の写真` : '端末内に保存';
+    const n = all.length;
+    countEl.textContent = !n ? '端末内に保存' : activeTag ? `#${activeTag} ${ids.length} / ${n}枚` : `${n}枚の写真`;
     empty.hidden = n > 0;
     selectBtn.hidden = n === 0;
     sizeBtn.hidden = n === 0 || selecting;
     sortBtn.hidden = n === 0 || selecting;
+    tagSelBtn.hidden = !selecting;
+    tagSelBtn.disabled = selected.size === 0;
+    if (!selecting || !selected.size) tagMenu.hidden = true;
     if (n === 0 && selecting) toggleSelect(false);
     deleteSelBtn.disabled = selected.size === 0;
     deleteSelBtn.lastChild.textContent = selected.size ? `削除 (${selected.size})` : '削除';
@@ -347,10 +414,44 @@
       removeCell(id);
       selected.delete(id);
     }
-    items = items.filter((x) => !del.has(x.id));
-    ids = items.map((x) => x.id);
+    all = all.filter((x) => !del.has(x.id));
+    sortItems();
     render();
   }
+
+  // 選択した写真にまとめてタグを付ける / 外す
+  function renderTagMenu() {
+    tagMenu.replaceChildren();
+    const sel = [...selected];
+    for (const t of TAGS) {
+      const n = sel.filter((id) => tagsOf(id).includes(t)).length;
+      const b = document.createElement('button');
+      b.className = 'tagopt' + (n && n === sel.length ? ' on' : n ? ' some' : '');
+      b.dataset.tag = t;
+      b.innerHTML = '<i></i><span></span>';
+      b.lastChild.textContent = `#${t}`;
+      tagMenu.appendChild(b);
+    }
+  }
+  tagSelBtn.addEventListener('click', () => {
+    tagMenu.hidden = !tagMenu.hidden;
+    if (!tagMenu.hidden) renderTagMenu();
+  });
+  tagMenu.addEventListener('click', async (e) => {
+    const b = e.target.closest('.tagopt');
+    if (!b) return;
+    const t = b.dataset.tag;
+    const sel = [...selected];
+    const allHave = sel.every((id) => tagsOf(id).includes(t));
+    await setTag(sel, t, !allHave); // 全部に付いていれば外す、そうでなければ付ける
+    renderTagMenu();
+    if (activeTag) { sortItems(); render(); } else renderTagCloud();
+    showToast(`${sel.length}枚${allHave ? 'から' : 'に'} #${t} を${allHave ? '外しました' : '付けました'}`);
+    hideToast(1600);
+  });
+  document.addEventListener('click', (e) => {
+    if (!tagMenu.hidden && !e.target.closest('#tagMenu, #tagSelBtn')) tagMenu.hidden = true;
+  });
 
   deleteSelBtn.addEventListener('click', async () => {
     if (!selected.size) return;
@@ -410,7 +511,7 @@
         const rec = await addPhoto(file, thumb, sig, date || file.lastModified || Date.now());
         sigs.add(sig);
         metaById.set(rec.id, rec);
-        items.push({ id: rec.id, date: rec.date });
+        all.push({ id: rec.id, date: rec.date });
         sortItems();
         queueRender();
         added++;
@@ -586,6 +687,7 @@
     vdate.textContent = fullDate(it.date);
     vtime.textContent = timeStr(it.date);
     vpos.textContent = `${index + 1} / ${ids.length}`;
+    renderViewerTags();
     updateInfo();
     pruneFullUrls();
   }
@@ -601,8 +703,35 @@
     renderViewer();
   }
 
+  // 全画面での写真へのタグ付け
+  const vtags = $('#vtags');
+  let tagsChanged = false;
+  function renderViewerTags() {
+    const mine = tagsOf(ids[index]);
+    vtags.replaceChildren();
+    for (const t of TAGS) {
+      const b = document.createElement('button');
+      b.className = 'vtag' + (mine.includes(t) ? ' on' : '');
+      b.dataset.tag = t;
+      b.textContent = `#${t}`;
+      vtags.appendChild(b);
+    }
+  }
+  vtags.addEventListener('click', async (e) => {
+    const b = e.target.closest('.vtag');
+    if (!b) return;
+    const id = ids[index], t = b.dataset.tag;
+    await setTag([id], t, !tagsOf(id).includes(t));
+    tagsChanged = true;
+    renderViewerTags();
+    renderTagCloud();
+  });
+
   function closeViewer() {
     viewer.hidden = true;
+    // 絞り込み中にタグを変えた場合は、閉じたときに一覧へ反映
+    if (tagsChanged && activeTag) { sortItems(); render(); }
+    tagsChanged = false;
     document.body.classList.remove('noscroll');
     resetZoom();
     pts.clear(); g = null;
@@ -915,7 +1044,7 @@
       const blob = await getBlob('photos', m.id).catch(() => null);
       m.date = (blob && (await exifDate(blob))) || (blob && blob.lastModified) || m.added;
       await putMeta(m).catch(() => {});
-      const it = items.find((x) => x.id === m.id);
+      const it = all.find((x) => x.id === m.id);
       if (it) it.date = m.date;
     }
     sortItems();
@@ -930,7 +1059,7 @@
         metaById.set(m.id, m);
         sigs.add(m.sig);
         if (!m.date) missing.push(m);
-        items.push({ id: m.id, date: m.date || m.added });
+        all.push({ id: m.id, date: m.date || m.added });
       }
       sortItems();
       render();
