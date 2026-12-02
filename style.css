@@ -579,3 +579,45 @@ span.vtag { cursor: default; }
 }
 #vtagMenu[hidden] { display: none; }
 #viewer.info-open #vtagMenu { display: none; }
+
+/* タグメニュー: 新しいタグ / 編集 */
+.tagfoot {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: .5px solid rgba(255, 255, 255, .12);
+}
+.tagact {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.tagact svg { width: 15px; height: 15px; }
+.tagact:active { background: rgba(255, 255, 255, .08); }
+.tagact[hidden] { display: none; }
+.tagact[data-act="edit"] { margin-left: auto; color: #d1d1d6; }
+.tagopt.editing i { display: none; }
+.tagopt .del {
+  margin-left: auto;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: rgba(255, 69, 58, .18);
+  color: var(--danger);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.tagnone { margin: 8px 12px; color: var(--muted); font-size: 13px; }
+#tagMenu, #vtagMenu { max-height: 60vh; overflow-y: auto; }
+#vtagMenu { touch-action: pan-y; }
