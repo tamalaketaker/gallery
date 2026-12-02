@@ -1,4 +1,4 @@
-/* Gallery — 白い額縁が並ぶ夜の展示室
+/* Gallery — 白い額縁が並ぶ夜の展示室（ロゴは額縁にとまるカラス）
  * 装飾は「額縁」だけ。色は写真だけが持つ。ぼかし・影・グラデーションは使わない（軽さ優先）。
  */
 :root {
@@ -9,7 +9,6 @@
   --line: rgba(236, 234, 228, .22);
   --alert: #E5534B;     /* 削除 */
 
-  --serif: ui-serif, "New York", "Hiragino Mincho ProN", "Yu Mincho", serif;
   --sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
 
   --cell: 160px;
@@ -80,13 +79,12 @@ svg { width: 18px; height: 18px; flex: none; }
   padding: calc(var(--st) + 14px) calc(var(--sr) + var(--pad)) 14px calc(var(--sl) + var(--pad));
   background: var(--wall);
 }
-.brand { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
-#title {
-  margin: 0;
-  font: 400 28px/1 var(--serif);
-  letter-spacing: -.01em;
-  white-space: nowrap;
-}
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+/* ロゴ: カラス + 文字 */
+.logo { display: inline-flex; align-items: center; gap: 8px; margin: 0; white-space: nowrap; }
+.logo span { font-weight: 700; letter-spacing: -.02em; }
+.logo .crow { width: 1.6em; height: 1.6em; }
+#title { font-size: 24px; line-height: 1; }
 #sortBtn svg { display: none; } /* 文字だけのボタンに揃える */
 #count { color: var(--graphite); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .actions { margin-left: auto; display: flex; align-items: center; gap: 2px; }
@@ -126,7 +124,8 @@ svg { width: 18px; height: 18px; flex: none; }
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  font: 400 20px/1.2 var(--serif);
+  font: 600 18px/1.2 var(--sans);
+  letter-spacing: -.01em;
 }
 .day h2 small { font: 13px var(--sans); color: var(--graphite); font-variant-numeric: tabular-nums; }
 .tiles {
@@ -185,7 +184,7 @@ body.selecting .cell.sel::after {
   align-items: center;
   text-align: center;
 }
-#empty h2 { margin: 0 0 32px; font: 400 32px/1 var(--serif); }
+#empty h2 { margin: 0 0 32px; font-size: 34px; line-height: 1; }
 /* 空の額縁がそのまま「写真を選ぶ」ボタン */
 .frame-cta {
   width: 220px;
@@ -331,7 +330,7 @@ body.selecting .cell.sel::after {
   text-align: center;
   white-space: nowrap;
 }
-#vdate { font: 400 17px/1.3 var(--serif); overflow: hidden; text-overflow: ellipsis; }
+#vdate { font: 600 16px/1.3 var(--sans); overflow: hidden; text-overflow: ellipsis; }
 #vtime { font-size: 12px; color: var(--graphite); font-variant-numeric: tabular-nums; }
 
 #vfoot {
@@ -382,7 +381,7 @@ body.selecting .cell.sel::after {
   user-select: text;
 }
 .i-head { margin-bottom: 14px; }
-.i-date { font: 400 18px/1.3 var(--serif); }
+.i-date { font: 600 16px/1.3 var(--sans); }
 .i-time { color: var(--graphite); font-size: 13px; }
 .i-cam { padding: 14px 0; border-top: var(--frame) solid var(--line); border-bottom: var(--frame) solid var(--line); margin-bottom: 14px; }
 .i-model { font-weight: 600; }
@@ -398,19 +397,19 @@ body.selecting .cell.sel::after {
 @media (max-width: 600px), (max-height: 500px) {
   :root { --pad: 14px; --gap: 8px; --matw: 3px; }
   #bar { padding-top: calc(var(--st) + 10px); padding-bottom: 10px; gap: 8px; }
-  #title { font-size: 24px; }
+  #title { font-size: 21px; }
   .btn { padding: 0 7px; font-size: 14px; height: 34px; }
   .btn.icon { width: 32px; }
   .btn.primary { margin-left: 4px; padding: 0 10px; }
   #tagcloud { gap: 2px 16px; }
   .day { padding-top: 22px; }
-  .day h2 { font-size: 18px; margin-bottom: 10px; }
+  .day h2 { font-size: 16px; margin-bottom: 10px; }
   body.selecting .cell::after { width: 18px; height: 18px; right: calc(var(--matw) + 4px); bottom: calc(var(--matw) + 4px); }
   #tagMenu { top: calc(var(--st) + 52px); right: calc(var(--sr) + 10px); }
   .slide { padding-top: calc(var(--st) + 56px); padding-bottom: calc(var(--sb) + 72px); }
   .btn.round { width: 40px; height: 40px; }
   #vtitle { max-width: calc(100% - 190px); }
-  #vdate { font-size: 15px; }
+  #vdate { font-size: 14px; }
 }
 @media (max-width: 600px) {
   #count { display: none; }
