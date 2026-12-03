@@ -8,7 +8,7 @@
 
 スクリーンショットは引数で出力先を指定（既定: /tmp/gallery-check）。
 確認内容: 写真の追加 → 一覧（はみ出し無し）→ タップで全画面 → 左右スワイプ →
-情報パネル → 閉じる → タグ追加。コンソールエラーがあれば失敗。
+情報パネル → メモ → 閉じる → タグ追加 → 再読み込み後のメモ。コンソールエラーがあれば失敗。
 """
 import io, os, sys, tempfile
 from playwright.sync_api import sync_playwright
@@ -112,6 +112,13 @@ def check(p, name, files):
     page.click('#infoBtn'); page.wait_for_timeout(400)
     if not page.is_visible('#info'): problems.append('情報ボタンで情報パネルが開かない')
     overflow('情報パネル')
+    # メモ: 入力 → 自動保存 → 印 → 入力中の矢印キーで写真が変わらない
+    memo = 'Lightroom: 露光量 +0.3、彩度 −10'
+    page.fill('#memo', memo); page.wait_for_timeout(1000)
+    if page.text_content('#memoState') != '保存しました': problems.append('メモが保存されない')
+    if 'has-memo' not in (page.get_attribute('#infoBtn', 'class') or ''): problems.append('メモの印が付かない')
+    page.press('#memo', 'ArrowRight'); page.wait_for_timeout(300)
+    if page.text_content('#vpos') != pos0: problems.append('メモ入力中の矢印キーで写真が切り替わった')
     page.screenshot(path=f'{OUT}/{slug}-3-info.png')
     page.click('#infoBtn'); page.wait_for_timeout(300)
 
@@ -125,6 +132,13 @@ def check(p, name, files):
     if page.is_visible('#viewer'): problems.append('閉じるボタンで全画面が閉じない')
     overflow('閉じた後')
     page.screenshot(path=f'{OUT}/{slug}-5-after.png')
+
+    # 再読み込みしてもメモが残っている
+    page.reload(); page.wait_for_load_state('networkidle')
+    page.wait_for_selector('.cell'); page.wait_for_timeout(500)
+    page.locator('.cell').first.tap(); page.wait_for_selector('#viewer:not([hidden])')
+    page.click('#infoBtn'); page.wait_for_selector('#memo')
+    if page.input_value('#memo') != memo: problems.append('再読み込み後にメモが消えている')
 
     problems += [f'コンソールエラー: {e}' for e in errors]
     ctx.close()

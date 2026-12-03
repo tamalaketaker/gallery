@@ -34,7 +34,7 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
 
 | 保存先 | 内容 |
 | --- | --- |
-| IndexedDB `gallery`（version 1） `meta` | `{ id, sig, added, date, tags }` 一覧表示用。`date` は撮影日時（Exif → ファイル日付 → 取り込み日時） |
+| IndexedDB `gallery`（version 1） `meta` | `{ id, sig, added, date, tags, memo }` 一覧表示用。`memo` は写真ごとのメモ（無ければ空扱い）。`date` は撮影日時（Exif → ファイル日付 → 取り込み日時） |
 | IndexedDB `thumbs` | `{ id, blob }` サムネイル（短辺 400px の JPEG） |
 | IndexedDB `photos` | `{ id, blob, name }` 元画像 |
 | localStorage | `order`（並び順）、`cellSize`（表示サイズ）、`tagList`（タグの一覧） |

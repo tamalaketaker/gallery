@@ -393,6 +393,40 @@ body.selecting .cell.sel::after {
 .i-rows dd.wrap { white-space: normal; overflow-wrap: anywhere; }
 .i-none { color: var(--graphite); font-size: 13px; padding: 4px 0 14px; }
 
+/* メモ（写真ごとの自由記入） */
+.i-memo { margin-bottom: 14px; }
+#memo {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  max-height: 40vh;
+  resize: none;
+  padding: 8px 10px;
+  color: var(--mat);
+  background: transparent;
+  border: var(--frame) solid var(--line);
+  border-radius: 0;
+  font: 16px/1.5 var(--sans); /* 16px 未満だと iOS が入力時に拡大する */
+  -webkit-user-select: text;
+  user-select: text;
+}
+#memo::placeholder { color: var(--graphite); }
+#memo:focus { outline: none; border-color: var(--mat); }
+#memoState { min-height: 1em; margin-top: 4px; font-size: 11.5px; color: var(--graphite); text-align: right; }
+#memoState:empty { display: none; }
+/* メモがある写真は ⓘ に小さな四角の印 */
+#infoBtn { position: relative; }
+#infoBtn.has-memo::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  background: var(--mat);
+  border: 1.5px solid var(--wall);
+}
+
 /* ================= iPhone / 横向きの低い画面 ================= */
 @media (max-width: 600px), (max-height: 500px) {
   :root { --pad: 14px; --gap: 8px; --matw: 3px; }
