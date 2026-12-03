@@ -686,6 +686,7 @@
 
     const i0 = (x && x.ifd0) || {}, ex = (x && x.exif) || {}, gps = (x && x.gps) || {};
     let html = `<div class="i-head"><div class="i-date">${esc(fullDate(it.date))}</div><div class="i-time">${esc(timeStr(it.date))}</div></div>`;
+    html += `<div class="i-memo"><textarea id="memo" rows="2" maxlength="${MEMO_MAX}" placeholder="メモ（レタッチの内容など）" aria-label="メモ"></textarea><div id="memoState" aria-live="polite"></div></div>`;
 
     // カメラ・撮影設定
     const make = i0[0x010F], model = i0[0x0110];
@@ -737,9 +738,57 @@
     const wraps = new Set(['ファイル名', '位置']); // 長くなる項目だけ折り返す
     html += `<dl class="i-rows">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd${wraps.has(k) ? ' class="wrap"' : ''}>${esc(v)}</dd>`).join('')}</dl>`;
     infoPanel.innerHTML = html;
+    const ta = $('#memo');
+    ta.value = memoOf(it.id);
+    ta.dataset.id = it.id;
+    fitMemo(ta);
   }
 
+  /* ---- メモ（写真ごとの自由記入。meta の memo に保存） ---- */
+  const MEMO_MAX = 2000;
+  const memoOf = (id) => (metaById.get(id) || {}).memo || '';
+  let memoTimer = 0;
+  function fitMemo(ta) {
+    ta.style.height = 'auto';
+    ta.style.height = `${ta.scrollHeight + 2}px`;
+  }
+  async function saveMemo(ta) {
+    clearTimeout(memoTimer);
+    const id = Number(ta.dataset.id);
+    const m = metaById.get(id);
+    if (!m) return;
+    const text = ta.value.slice(0, MEMO_MAX);
+    if ((m.memo || '') === text) return;
+    if (text.trim()) m.memo = text; else delete m.memo;
+    try {
+      await putMeta(m);
+      const st = $('#memoState');
+      if (st && ta.isConnected) st.textContent = '保存しました';
+    } catch {
+      const st = $('#memoState');
+      if (st) st.textContent = '保存できませんでした';
+    }
+    if (ids[index] === id) markMemo();
+  }
+  // 入力中の内容を今すぐ保存する（写真の切替・閉じるとき）
+  function flushMemo() {
+    const ta = $('#memo');
+    if (ta && !infoPanel.hidden) saveMemo(ta);
+  }
+  // メモがある写真は ⓘ ボタンに小さな印を付ける
+  function markMemo() { infoBtn.classList.toggle('has-memo', !!memoOf(ids[index])); }
+  infoPanel.addEventListener('input', (e) => {
+    if (e.target.id !== 'memo') return;
+    fitMemo(e.target);
+    $('#memoState').textContent = '';
+    clearTimeout(memoTimer);
+    const ta = e.target;
+    memoTimer = setTimeout(() => saveMemo(ta), 600);
+  });
+  infoPanel.addEventListener('focusout', (e) => { if (e.target.id === 'memo') saveMemo(e.target); });
+
   function toggleInfo() {
+    if (infoOpen) flushMemo();
     infoOpen = !infoOpen;
     updateInfo();
   }
@@ -753,6 +802,7 @@
   }
 
   function renderViewer() {
+    flushMemo();
     resetZoom();
     vtagMenu.hidden = true; // 写真が変わったらタグメニューは閉じる
     const s = slides();
@@ -764,6 +814,7 @@
     vtime.textContent = timeStr(it.date);
     vpos.textContent = `${index + 1} / ${ids.length}`;
     renderViewerTags();
+    markMemo();
     updateInfo();
     pruneFullUrls();
   }
@@ -822,6 +873,7 @@
   }, renderViewerTags)); // メニューは開いたまま（続けて選べる）
 
   function closeViewer() {
+    flushMemo();
     viewer.hidden = true;
     // 絞り込み中にタグを変えた場合は、閉じたときに一覧へ反映
     if (tagsChanged && activeTag) { sortItems(); render(); }
@@ -1130,6 +1182,10 @@
 
   document.addEventListener('keydown', (e) => {
     if (viewer.hidden || animating) return;
+    if (e.target.closest && e.target.closest('textarea, input')) {
+      if (e.key === 'Escape') e.target.blur(); // 入力中の Esc は入力の終了だけ
+      return;
+    }
     if (e.key === 'ArrowRight') go(1);
     else if (e.key === 'ArrowLeft') go(-1);
     else if (e.key === 'Escape') closeViewer();
