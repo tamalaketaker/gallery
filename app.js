@@ -63,6 +63,7 @@
       saveFailed: '保存できませんでした',
       tagAdd: 'タグ追加',
       storageFail: 'ストレージを開けませんでした',
+      deleteFailed: (e) => `削除できませんでした（${e}）`,
       // index.html
       sortAria: '並び順切替',
       sizeAria: '表示サイズ切替',
@@ -148,6 +149,7 @@
       saveFailed: "Couldn't save",
       tagAdd: 'Add tag',
       storageFail: "Couldn't open storage",
+      deleteFailed: (e) => `Couldn't delete (${e})`,
       sortAria: 'Change order',
       sizeAria: 'Change thumbnail size',
       tag: 'Tag',
@@ -261,13 +263,19 @@
   }
   async function deletePhotos(idList) {
     const d = await db();
-    const t = d.transaction(['meta', 'thumbs', 'photos'], 'readwrite');
-    for (const id of idList) {
-      t.objectStore('meta').delete(id);
-      t.objectStore('thumbs').delete(id);
-      t.objectStore('photos').delete(id);
+    const delIn = async (stores) => {
+      const t = d.transaction(stores, 'readwrite');
+      for (const id of idList) for (const st of stores) t.objectStore(st).delete(id);
+      await txDone(t);
+    };
+    try {
+      await delIn(['meta', 'thumbs', 'photos']);
+    } catch (err) {
+      // まとめて消せなかったら（壊れたデータなど）、まず一覧から消し、写真・サムネイルは消せるものだけ消す
+      console.warn('delete failed, retrying per store', err);
+      await delIn(['meta']);
+      for (const st of ['thumbs', 'photos']) await delIn([st]).catch((e) => console.warn('delete', st, e));
     }
-    await txDone(t);
   }
 
   /* ================= EXIF ================= */
@@ -676,7 +684,14 @@
   selectBtn.addEventListener('click', () => toggleSelect());
 
   async function removeIds(list) {
-    await deletePhotos(list);
+    try {
+      await deletePhotos(list);
+    } catch (err) {
+      console.error('delete failed', err);
+      showToast(T('deleteFailed', (err && (err.name || err.message)) || '?'));
+      hideToast(6000);
+      return false;
+    }
     const del = new Set(list);
     for (const id of list) {
       const m = metaById.get(id);
@@ -688,6 +703,7 @@
     all = all.filter((x) => !del.has(x.id));
     sortItems();
     render();
+    return true;
   }
 
   // 選択した写真にまとめてタグを付ける / 外す
@@ -721,8 +737,7 @@
   deleteSelBtn.addEventListener('click', async () => {
     if (!selected.size) return;
     if (!confirm(T('delSelConfirm', selected.size))) return;
-    await removeIds([...selected]);
-    toggleSelect(false);
+    if (await removeIds([...selected])) toggleSelect(false);
   });
 
   /* ================= 取り込み ================= */
@@ -1367,7 +1382,7 @@
 
   $('#vdelBtn').addEventListener('click', async () => {
     if (!confirm(T('delOneConfirm'))) return;
-    await removeIds([ids[index]]);
+    if (!(await removeIds([ids[index]]))) return;
     if (!ids.length) { closeViewer(); return; }
     index = Math.min(index, ids.length - 1);
     renderViewer();
