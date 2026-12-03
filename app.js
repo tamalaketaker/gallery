@@ -81,6 +81,8 @@
       lang: 'English',
       langAria: 'Switch to English',
       more: 'その他',
+      backupShort: 'バックアップ',
+      restoreShort: '復元',
       exportBackup: 'バックアップを書き出す',
       importBackup: 'バックアップを読み込む',
       exporting: (d, n) => `書き出し中… ${d} / ${n}`,
@@ -160,6 +162,8 @@
       lang: '日本語',
       langAria: '日本語に切り替え',
       more: 'More',
+      backupShort: 'Back up',
+      restoreShort: 'Restore',
       exportBackup: 'Export backup',
       importBackup: 'Import backup',
       exporting: (d, n) => `Exporting… ${d} / ${n}`,
@@ -185,6 +189,7 @@
   const sortBtn = $('#sortBtn');
   const langBtn = $('#langBtn');
   const moreBtn = $('#moreBtn');
+  const wideActs = $('#wideActs'); // iPad など広い画面: バックアップと言語をヘッダーに直接置く
   const moreMenu = $('#moreMenu');
   const tagSelBtn = $('#tagSelBtn');
   const tagMenu = $('#tagMenu');
@@ -594,6 +599,7 @@
     selectBtn.hidden = n === 0;
     sizeBtn.hidden = n === 0 || selecting;
     sortBtn.hidden = n === 0 || selecting;
+    $('#backupBtn').hidden = n === 0; // 写真が無いときは書き出すものが無い
     tagSelBtn.hidden = !selecting;
     tagSelBtn.disabled = selected.size === 0;
     if (!selecting || !selected.size) tagMenu.hidden = true;
@@ -651,6 +657,7 @@
     document.body.classList.toggle('selecting', on);
     selectBtn.textContent = T(on ? 'cancel' : 'select');
     moreBtn.hidden = on;
+    wideActs.hidden = on;
     moreMenu.hidden = true;
     deleteSelBtn.hidden = !on;
     $('#addBtn').hidden = on;
@@ -1705,12 +1712,14 @@
     if (moreMenu.hidden) return;
     if (!e.composedPath().some((n) => n === moreMenu || n === moreBtn)) setMoreMenu(false);
   });
-  $('#exportBtn').addEventListener('click', async () => {
-    setMoreMenu(false);
-    endSave();
-    const res = await exportBackup();
-    if (res) askToSave(res);
-  });
+  for (const b of [$('#exportBtn'), $('#backupBtn')]) {
+    b.addEventListener('click', async () => {
+      setMoreMenu(false);
+      endSave();
+      const res = await exportBackup();
+      if (res) askToSave(res);
+    });
+  }
   for (const input of document.querySelectorAll('.backupInput')) {
     input.addEventListener('change', () => {
       setMoreMenu(false);
@@ -1730,14 +1739,16 @@
     applyOrderLabel();
     selectBtn.textContent = T(selecting ? 'cancel' : 'select');
   }
-  langBtn.addEventListener('click', () => {
-    moreMenu.hidden = true;
-    lang = lang === 'ja' ? 'en' : 'ja';
-    localStorage.setItem('lang', lang);
-    applyLang();
-    render();
-    if (!tagMenu.hidden) renderTagMenu();
-  });
+  for (const b of [langBtn, $('#langBtn2')]) {
+    b.addEventListener('click', () => {
+      setMoreMenu(false);
+      lang = lang === 'ja' ? 'en' : 'ja';
+      localStorage.setItem('lang', lang);
+      applyLang();
+      render();
+      if (!tagMenu.hidden) renderTagMenu();
+    });
+  }
   applyLang();
 
   async function init() {

@@ -30,7 +30,9 @@ Live: https://tamalaketaker.github.io/gallery/
 - 🗑 to delete
 - Trackpad pinch and scroll on iPad / Mac are supported too
 
-### Backup (⋯ menu)
+### Backup
+On iPad, **Back up** and **Restore** are in the header. On iPhone they're in the ⋯ menu (**Export backup** / **Import backup**).
+
 - **Export backup** saves every photo with its tags, notes and dates into one file (`gallery-backup-YYYY-MM-DD.gallerybackup`). When it's ready, tap **Save** and choose where to keep it from the share sheet (e.g. "Save to Files" → iCloud Drive)
 - **Import backup** restores from that file — on another iPad / iPhone too. Photos already in the app aren't added twice; their tags are combined, and a note is filled in only if the photo has none
 - Also available as **Import backup** on the empty screen
@@ -38,7 +40,7 @@ Live: https://tamalaketaker.github.io/gallery/
 - If a backup does get unzipped, long-press the folder in the Files app → **Compress**, then import the resulting `.zip`. Backups saved as `.zip` by earlier versions can be imported as they are
 
 ### Other
-- Switch between **English / Japanese** from the ⋯ menu (English by default; your choice is remembered on the device; tag names are not translated)
+- Switch between **English / Japanese** from the header on iPad, or the ⋯ menu on iPhone (English by default; your choice is remembered on the device; tag names are not translated)
 - Dark theme
 - Layouts for iPad and iPhone, portrait and landscape (on narrow screens like iPhone SE, the logo shows only the crow)
 - Installable PWA that works offline once opened
