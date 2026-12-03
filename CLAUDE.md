@@ -75,7 +75,7 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
 
 ## 動作確認
 
-**変更したら、PR（マージ用リンクを渡す）前に必ず iPad と iPhone 15 Pro の画面サイズを WebKit で確認する。** 結果（OK/NG とスクリーンショット）をユーザーに報告してから PR にする。
+**変更したら、PR（マージ用リンクを渡す）前に必ず iPad Pro 13インチ（M4）と iPhone 15 Pro の画面サイズを WebKit で確認する。** 結果（OK/NG とスクリーンショット）をユーザーに報告してから PR にする。
 
 - 確認スクリプト（`.claude/skills/webapp-testing` の Playwright を使用）:
   ```sh
@@ -83,7 +83,8 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
       --server "python3 -m http.server 8000 --bind 127.0.0.1" --port 8000 \
       -- python3 .claude/scripts/check.py <スクリーンショットの出力先>
   ```
-  - 端末: `iPad Pro 11`（横・縦）、`iPhone 15 Pro`（縦・横）。ブラウザは WebKit（Safari と同じエンジン）。
+  - 端末: iPad Pro 13インチ（M4、1032×1376、横・縦）、`iPhone 15 Pro`（縦・横）。ブラウザは WebKit（Safari と同じエンジン）。
+    ユーザーの iPad は **iPad Pro 13インチ（M4）**。Playwright に定義が無いので `check.py` 内で定義している。
   - 内容: 写真の追加 → 一覧 → タップで全画面 → 左右スワイプ → 情報パネル → タグ追加 → 閉じる。
     コンソールエラー、横のはみ出し（`scrollWidth > innerWidth`）、ヘッダーのボタン崩れを検出する。
   - 変更した機能がスクリプトで確かめられないときは、スクリプトに確認を足すか、個別に WebKit で確かめる。

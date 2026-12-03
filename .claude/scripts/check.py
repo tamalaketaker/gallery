@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""iPad / iPhone 15 Pro の画面サイズ（WebKit）で動作確認する。
+"""iPad Pro 13インチ（M4）/ iPhone 15 Pro の画面サイズ（WebKit）で動作確認する。
 
 使い方（リポジトリのルートで）:
     python3 .claude/skills/webapp-testing/scripts/with_server.py \
@@ -16,7 +16,16 @@ from PIL import Image, ImageDraw
 
 URL = os.environ.get('GALLERY_URL', 'http://127.0.0.1:8000/')
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/gallery-check'
-DEVICES = ['iPad Pro 11 landscape', 'iPad Pro 11', 'iPhone 15 Pro', 'iPhone 15 Pro landscape']
+# iPad Pro 13インチ（M4）は Playwright に定義が無いので自前で定義する。
+# 画面 2064×2752 px ÷ 2 = 1032×1376（CSS px）。ホーム画面に追加した PWA の全画面サイズ。
+IPAD_UA = ('Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 '
+           '(KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1')
+IPAD_13 = {'user_agent': IPAD_UA, 'device_scale_factor': 2, 'is_mobile': True, 'has_touch': True}
+CUSTOM = {
+    'iPad Pro 13 (M4) landscape': {**IPAD_13, 'viewport': {'width': 1376, 'height': 1032}},
+    'iPad Pro 13 (M4)': {**IPAD_13, 'viewport': {'width': 1032, 'height': 1376}},
+}
+DEVICES = ['iPad Pro 13 (M4) landscape', 'iPad Pro 13 (M4)', 'iPhone 15 Pro', 'iPhone 15 Pro landscape']
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -61,7 +70,7 @@ SWIPE_JS = """([x0, y0, x1, y1]) => {
 
 def check(p, name, files):
     problems = []
-    dev = {k: v for k, v in p.devices[name].items() if k != 'default_browser_type'}
+    dev = CUSTOM.get(name) or {k: v for k, v in p.devices[name].items() if k != 'default_browser_type'}
     # 通常のコンテキストはプライベートブラウズ扱いで、IndexedDB に Blob を保存できない。
     # 実際の Safari と同じ条件にするため、保存領域のあるコンテキストで開く。
     ctx = p.webkit.launch_persistent_context(tempfile.mkdtemp(), **dev, service_workers='block')
@@ -69,7 +78,7 @@ def check(p, name, files):
     errors = []
     page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
     page.on('pageerror', lambda e: errors.append(str(e)))
-    slug = name.replace(' ', '_')
+    slug = name.replace(' ', '_').replace('(', '').replace(')', '')
 
     page.goto(URL); page.wait_for_load_state('networkidle')
     page.screenshot(path=f'{OUT}/{slug}-0-empty.png')
