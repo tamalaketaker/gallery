@@ -686,7 +686,7 @@
 
     const i0 = (x && x.ifd0) || {}, ex = (x && x.exif) || {}, gps = (x && x.gps) || {};
     let html = `<div class="i-head"><div class="i-date">${esc(fullDate(it.date))}</div><div class="i-time">${esc(timeStr(it.date))}</div></div>`;
-    html += `<div class="i-memo"><textarea id="memo" rows="2" maxlength="${MEMO_MAX}" placeholder="メモ（レタッチの内容など）" aria-label="メモ"></textarea><div id="memoState" aria-live="polite"></div></div>`;
+    html += `<div class="i-memo"><textarea id="memo" rows="3" maxlength="${MEMO_MAX}" placeholder="メモ" aria-label="メモ"></textarea><div id="memoState" aria-live="polite"></div></div>`;
 
     // カメラ・撮影設定
     const make = i0[0x010F], model = i0[0x0110];
