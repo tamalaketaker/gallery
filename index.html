@@ -25,6 +25,7 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.4" fill="currentColor"/></symbol>
     <symbol id="i-sort" viewBox="0 0 24 24"><path d="M8 4v16M8 4L4.5 7.5M8 4l3.5 3.5M16 20V4M16 20l-3.5-3.5M16 20l3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></g></symbol>
     <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.5 12.6V4.8c0-.7.6-1.3 1.3-1.3h7.8c.4 0 .7.1.9.4l7 7c.5.5.5 1.3 0 1.8l-7.8 7.8c-.5.5-1.3.5-1.8 0l-7-7c-.3-.2-.4-.5-.4-.9z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="8.3" cy="8.3" r="1.7" fill="currentColor"/></symbol>
     <!-- ロゴ: 額縁にとまり、自分のお宝（光るもの）を飾っているカラス -->
     <symbol id="crow" viewBox="0 0 64 64">
@@ -43,18 +44,25 @@
       <div id="count" data-i18n="stored">Saved on this device</div>
     </div>
     <div class="actions">
-      <button id="langBtn" class="btn lang" data-i18n="lang" data-i18n-aria="langAria" aria-label="日本語に切り替え">日本語</button>
       <button id="sortBtn" class="btn" data-i18n-aria="sortAria" aria-label="Change order" hidden><svg><use href="#i-sort"/></svg><span>Oldest</span></button>
       <button id="sizeBtn" class="btn icon" data-i18n-aria="sizeAria" aria-label="Change thumbnail size" hidden><svg><use href="#i-grid"/></svg></button>
       <button id="selectBtn" class="btn" hidden>Select</button>
       <button id="tagSelBtn" class="btn" hidden disabled><svg><use href="#i-tag"/></svg><span data-i18n="tag">Tag</span></button>
       <button id="deleteSelBtn" class="btn danger" hidden disabled><svg><use href="#i-trash"/></svg><span>Delete</span></button>
+      <button id="moreBtn" class="btn icon" data-i18n-aria="more" aria-label="More" aria-haspopup="menu"><svg><use href="#i-more"/></svg></button>
       <label class="btn primary" id="addBtn">
         <svg><use href="#i-plus"/></svg><span data-i18n="add">Add</span>
         <input id="fileInput" type="file" accept="image/*" multiple hidden>
       </label>
     </div>
   </header>
+
+  <div id="moreMenu" hidden role="menu" data-i18n-aria="more" aria-label="More">
+    <button id="exportBtn" class="menuopt" role="menuitem" data-i18n="exportBackup">Export backup</button>
+    <label class="menuopt" role="menuitem"><span data-i18n="importBackup">Import backup</span><input class="backupInput" type="file" accept=".zip,application/zip" hidden></label>
+    <div class="menusep"></div>
+    <button id="langBtn" class="menuopt" role="menuitem" data-i18n="lang" data-i18n-aria="langAria" aria-label="日本語に切り替え">日本語</button>
+  </div>
 
   <div id="tagMenu" hidden role="menu" data-i18n-aria="tagMenuAria" aria-label="Tags for selected photos"></div>
 
@@ -68,12 +76,17 @@
       <span class="frame-in"><svg><use href="#i-plus"/></svg><span data-i18n="pick">Choose photos</span></span>
       <input id="fileInput2" type="file" accept="image/*" multiple hidden>
     </label>
+    <label class="link-cta"><span data-i18n="importBackup">Import backup</span><input class="backupInput" type="file" accept=".zip,application/zip" hidden></label>
     <p class="note" data-i18n="note">Photos are stored on this device and never uploaded.</p>
   </section>
 
   <div id="toast" hidden>
     <div id="toastBar"></div>
     <span id="toastText"></span>
+    <div id="toastActs" hidden>
+      <button id="toastCancel" class="tagact" data-i18n="cancel">Cancel</button>
+      <button id="toastOk" class="btn primary" data-i18n="save">Save</button>
+    </div>
   </div>
 
   <div id="viewer" hidden role="dialog" data-i18n-aria="viewerAria" aria-label="Photo viewer">

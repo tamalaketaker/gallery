@@ -78,8 +78,20 @@
       info: '写真の情報',
       vtagMenuAria: 'タグを選ぶ',
       vtagsAria: 'この写真のタグ',
-      lang: 'EN',
+      lang: 'English',
       langAria: 'Switch to English',
+      more: 'その他',
+      exportBackup: 'バックアップを書き出す',
+      importBackup: 'バックアップを読み込む',
+      exporting: (d, n) => `書き出し中… ${d} / ${n}`,
+      backupReady: (n, size) => `バックアップの準備ができました（${n}枚・${size}）`,
+      save: '保存',
+      exported: 'バックアップを書き出しました',
+      exportFailed: 'バックアップを書き出せませんでした',
+      importing: (d, n) => `バックアップを読み込み中… ${d} / ${n}`,
+      imported: (n) => `✓ ${n}枚 読み込みました`,
+      merged: (n) => `（登録済みの ${n}枚はタグとメモを統合）`,
+      notBackup: 'Gallery のバックアップファイルではありません',
     },
     en: {
       stored: 'Saved on this device',
@@ -147,6 +159,18 @@
       vtagsAria: 'Tags on this photo',
       lang: '日本語',
       langAria: '日本語に切り替え',
+      more: 'More',
+      exportBackup: 'Export backup',
+      importBackup: 'Import backup',
+      exporting: (d, n) => `Exporting… ${d} / ${n}`,
+      backupReady: (n, size) => `Backup ready (${n} ${n === 1 ? 'photo' : 'photos'}, ${size})`,
+      save: 'Save',
+      exported: 'Backup exported',
+      exportFailed: "Couldn't export the backup",
+      importing: (d, n) => `Importing backup… ${d} / ${n}`,
+      imported: (n) => `✓ Imported ${n} ${n === 1 ? 'photo' : 'photos'}`,
+      merged: (n) => ` (${n} already here — tags and notes merged)`,
+      notBackup: "This file isn't a Gallery backup",
     },
   };
   let lang = localStorage.getItem('lang');
@@ -160,6 +184,8 @@
   const sizeBtn = $('#sizeBtn');
   const sortBtn = $('#sortBtn');
   const langBtn = $('#langBtn');
+  const moreBtn = $('#moreBtn');
+  const moreMenu = $('#moreMenu');
   const tagSelBtn = $('#tagSelBtn');
   const tagMenu = $('#tagMenu');
   const selectBtn = $('#selectBtn');
@@ -209,13 +235,16 @@
     const rec = await reqP(d.transaction(store).objectStore(store).get(id));
     return rec && rec.blob;
   }
-  async function addPhoto(file, thumb, sig, date) {
+  // extra: バックアップからの読み込み時に引き継ぐ項目 { name, added, tags, memo }
+  async function addPhoto(file, thumb, sig, date, extra = {}) {
     const d = await db();
     const t = d.transaction(['meta', 'thumbs', 'photos'], 'readwrite');
-    const rec = { sig, added: Date.now(), date };
+    const rec = { sig, added: extra.added || Date.now(), date };
+    if (extra.tags && extra.tags.length) rec.tags = extra.tags;
+    if (extra.memo) rec.memo = extra.memo;
     rec.id = await reqP(t.objectStore('meta').add(rec));
     t.objectStore('thumbs').put({ id: rec.id, blob: thumb });
-    t.objectStore('photos').put({ id: rec.id, blob: file, name: file.name });
+    t.objectStore('photos').put({ id: rec.id, blob: file, name: extra.name || file.name || '' });
     await txDone(t);
     return rec;
   }
@@ -621,7 +650,8 @@
     selecting = on;
     document.body.classList.toggle('selecting', on);
     selectBtn.textContent = T(on ? 'cancel' : 'select');
-    langBtn.hidden = on;
+    moreBtn.hidden = on;
+    moreMenu.hidden = true;
     deleteSelBtn.hidden = !on;
     $('#addBtn').hidden = on;
     if (!on) {
@@ -710,6 +740,7 @@
   let toastTimer;
   function showToast(text, ratio) {
     clearTimeout(toastTimer);
+    $('#toastActs').hidden = true; // 「保存」ボタンは askToSave のときだけ
     toast.hidden = false;
     toastText.textContent = text;
     toastBar.style.display = ratio == null ? 'none' : '';
@@ -805,7 +836,7 @@
     return null;
   }
 
-  const fmtBytes = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+  const fmtBytes = (n) => (n >= 1073741824 ? `${(n / 1073741824).toFixed(2)} GB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
   const fmtNum = (n, d = 1) => String(+n.toFixed(d));
   function fmtExposure(x) {
     if (!x) return null;
@@ -1354,6 +1385,333 @@
     render();
   }
 
+  /* ================= バックアップ（ZIP の書き出し・読み込み） ================= */
+  // 写真・サムネイル・タグ・メモ・日付を 1 つの ZIP にまとめる。圧縮はしない（JPEG は圧縮済み）。
+  // 写真は 1 枚ずつ読み、CRC を計算したら手放す（大きな写真を同時にメモリに載せない）。
+  // 4GB を超える場合は ZIP64 で書く。保存先（iCloud Drive など）は利用者が共有シートで選ぶ。
+  const BACKUP_FORMAT = 1;
+  const CRC_TABLE = (() => {
+    const tb = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+      tb[n] = c >>> 0;
+    }
+    return tb;
+  })();
+  function crc32(u8) {
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  const u64 = (v, o, n) => { v.setUint32(o, n % 0x100000000, true); v.setUint32(o + 4, Math.floor(n / 0x100000000), true); };
+  const r64 = (v, o) => v.getUint32(o, true) + v.getUint32(o + 4, true) * 0x100000000;
+  const ZMAX32 = 0xFFFFFFFF;
+
+  // ZIP を組み立てる。entries: [{ name, data: Blob|Uint8Array }]、force64 は確認用
+  async function makeZip(entries, onEntry, force64 = false) {
+    const enc = new TextEncoder();
+    const now = new Date();
+    const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+    const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    const parts = [], central = [];
+    let offset = 0;
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      const name = enc.encode(e.name);
+      const bytes = e.data instanceof Uint8Array ? e.data : new Uint8Array(await e.data.arrayBuffer());
+      const crc = crc32(bytes);
+      const size = bytes.length;
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+      lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true); lh.setUint32(14, crc, true);
+      lh.setUint32(18, size, true); lh.setUint32(22, size, true); lh.setUint16(26, name.length, true);
+      // 元の Blob を渡す（読み込んだバイト列はここで手放す）
+      parts.push(lh, name, e.data);
+      const big = force64 || offset >= ZMAX32;
+      const ch = new DataView(new ArrayBuffer(46 + (big ? 12 : 0)));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, big ? 45 : 20, true); ch.setUint16(6, big ? 45 : 20, true);
+      ch.setUint16(8, 0x0800, true); ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true);
+      ch.setUint32(16, crc, true); ch.setUint32(20, size, true); ch.setUint32(24, size, true);
+      ch.setUint16(28, name.length, true); ch.setUint16(30, big ? 12 : 0, true);
+      ch.setUint32(42, big ? ZMAX32 : offset, true);
+      if (big) { ch.setUint16(46, 0x0001, true); ch.setUint16(48, 8, true); u64(ch, 50, offset); }
+      central.push(new Uint8Array(ch.buffer.slice(0, 46)), name, new Uint8Array(ch.buffer.slice(46)));
+      offset += 30 + name.length + size;
+      if (onEntry) onEntry(i + 1);
+    }
+    const cdStart = offset;
+    const cdSize = central.reduce((n, p) => n + p.byteLength, 0);
+    const tail = [];
+    const need64 = force64 || cdStart >= ZMAX32 || cdSize >= ZMAX32 || entries.length >= 0xFFFF;
+    if (need64) {
+      const z = new DataView(new ArrayBuffer(56 + 20));
+      z.setUint32(0, 0x06064b50, true); u64(z, 4, 44); z.setUint16(12, 45, true); z.setUint16(14, 45, true);
+      u64(z, 24, entries.length); u64(z, 32, entries.length); u64(z, 40, cdSize); u64(z, 48, cdStart);
+      z.setUint32(56, 0x07064b50, true); u64(z, 64, cdStart + cdSize); z.setUint32(72, 1, true);
+      tail.push(z);
+    }
+    const ed = new DataView(new ArrayBuffer(22));
+    ed.setUint32(0, 0x06054b50, true);
+    ed.setUint16(8, need64 ? 0xFFFF : entries.length, true); ed.setUint16(10, need64 ? 0xFFFF : entries.length, true);
+    ed.setUint32(12, need64 ? ZMAX32 : cdSize, true); ed.setUint32(16, need64 ? ZMAX32 : cdStart, true);
+    tail.push(ed);
+    return new Blob([...parts, ...central, ...tail], { type: 'application/zip' });
+  }
+
+  // ZIP の目次を読む（ファイル全体は読み込まない）。{ name: Blob を返す関数 } の Map を返す
+  async function readZip(file) {
+    const tailLen = Math.min(file.size, 22 + 65535 + 20);
+    const tailBuf = new DataView(await file.slice(file.size - tailLen).arrayBuffer());
+    let e = -1;
+    for (let i = tailLen - 22; i >= 0; i--) if (tailBuf.getUint32(i, true) === 0x06054b50) { e = i; break; }
+    if (e < 0) throw new Error('not zip');
+    let count = tailBuf.getUint16(e + 10, true), cdSize = tailBuf.getUint32(e + 12, true), cdStart = tailBuf.getUint32(e + 16, true);
+    if ((count === 0xFFFF || cdSize === ZMAX32 || cdStart === ZMAX32) && e >= 20 && tailBuf.getUint32(e - 20, true) === 0x07064b50) {
+      const zOff = r64(tailBuf, e - 12);
+      const z = new DataView(await file.slice(zOff, zOff + 56).arrayBuffer());
+      if (z.getUint32(0, true) !== 0x06064b50) throw new Error('bad zip64');
+      count = r64(z, 32); cdSize = r64(z, 40); cdStart = r64(z, 48);
+    }
+    const cd = new DataView(await file.slice(cdStart, cdStart + cdSize).arrayBuffer());
+    const dec = new TextDecoder();
+    const out = new Map();
+    let o = 0;
+    for (let i = 0; i < count && o + 46 <= cd.byteLength; i++) {
+      if (cd.getUint32(o, true) !== 0x02014b50) throw new Error('bad zip');
+      const method = cd.getUint16(o + 10, true);
+      let csize = cd.getUint32(o + 20, true), size = cd.getUint32(o + 24, true);
+      const nl = cd.getUint16(o + 28, true), xl = cd.getUint16(o + 30, true), cl = cd.getUint16(o + 32, true);
+      let local = cd.getUint32(o + 42, true);
+      const name = dec.decode(new Uint8Array(cd.buffer, o + 46, nl));
+      // ZIP64 の拡張情報
+      let x = o + 46 + nl;
+      const xEnd = x + xl;
+      while (x + 4 <= xEnd) {
+        const id = cd.getUint16(x, true), len = cd.getUint16(x + 2, true);
+        if (id === 0x0001) {
+          let p = x + 4;
+          if (size === ZMAX32) { size = r64(cd, p); p += 8; }
+          if (csize === ZMAX32) { csize = r64(cd, p); p += 8; }
+          if (local === ZMAX32) { local = r64(cd, p); }
+        }
+        x += 4 + len;
+      }
+      o = xEnd + cl;
+      if (name.endsWith('/')) continue;
+      out.set(name, async (type = '') => {
+        const lh = new DataView(await file.slice(local, local + 30).arrayBuffer());
+        if (lh.getUint32(0, true) !== 0x04034b50) throw new Error('bad entry');
+        const start = local + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
+        const raw = file.slice(start, start + csize);
+        if (method === 0) return raw.slice(0, raw.size, type);
+        if (method === 8 && 'DecompressionStream' in window) {
+          // 他のアプリで圧縮し直された ZIP にも対応
+          const b = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+          return b.slice(0, b.size, type);
+        }
+        throw new Error('unsupported zip method');
+      });
+    }
+    return out;
+  }
+
+  const extOf = (name, type) => {
+    const m = /\.([a-z0-9]{1,5})$/i.exec(name || '');
+    if (m) return m[1].toLowerCase();
+    return ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic', 'image/heif': 'heif', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' })[type] || 'jpg';
+  };
+  const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', heif: 'image/heif', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif' };
+
+  let backupBusy = false;
+  async function exportBackup(force64 = false) {
+    if (backupBusy || !all.length) return null;
+    backupBusy = true;
+    try {
+      const list = all.slice().sort((a, b) => a.date - b.date || a.id - b.id);
+      const d = await db();
+      const entries = [];
+      const photos = [];
+      let done = 0;
+      const tick = () => showToast(T('exporting', done, list.length), done / list.length);
+      tick();
+      // 目次（manifest.json）を作りながら、写真とサムネイルを並べる
+      const pad = String(list.length).length < 4 ? 4 : String(list.length).length;
+      for (let i = 0; i < list.length; i++) {
+        const id = list[i].id;
+        const m = metaById.get(id) || {};
+        const t = d.transaction(['photos', 'thumbs']);
+        const [p, th] = await Promise.all([reqP(t.objectStore('photos').get(id)), reqP(t.objectStore('thumbs').get(id))]);
+        if (!p || !p.blob) continue;
+        const no = String(i + 1).padStart(pad, '0');
+        const file = `photos/${no}.${extOf(p.name, p.blob.type)}`;
+        const rec = { file, name: p.name || '', type: p.blob.type || '', sig: m.sig, added: m.added, date: m.date };
+        if (m.tags && m.tags.length) rec.tags = m.tags;
+        if (m.memo) rec.memo = m.memo;
+        entries.push({ name: file, data: p.blob });
+        if (th && th.blob) { rec.thumb = `thumbs/${no}.jpg`; entries.push({ name: rec.thumb, data: th.blob }); }
+        photos.push(rec);
+      }
+      const manifest = { app: 'Gallery', format: BACKUP_FORMAT, exported: new Date().toISOString(), tags: TAGS, photos };
+      entries.unshift({ name: 'manifest.json', data: new TextEncoder().encode(JSON.stringify(manifest, null, 1)) });
+      const per = new Map(); // ZIP の項目番号 → 写真の番号（進み具合の表示用）
+      let k = 0;
+      entries.forEach((e, i) => { if (e.name.startsWith('photos/')) per.set(i + 1, ++k); });
+      const zip = await makeZip(entries, (n) => { if (per.has(n)) { done = per.get(n); tick(); } }, force64);
+      const stamp = new Date();
+      const fname = `gallery-backup-${stamp.getFullYear()}-${String(stamp.getMonth() + 1).padStart(2, '0')}-${String(stamp.getDate()).padStart(2, '0')}.zip`;
+      return { zip, fname, count: photos.length };
+    } catch (err) {
+      console.warn('export failed', err);
+      showToast(T('exportFailed'));
+      hideToast(3000);
+      return null;
+    } finally {
+      backupBusy = false;
+    }
+  }
+
+  // 保存: 共有シート（iPad / iPhone。「"ファイル"に保存」で iCloud Drive などを選べる）か、ダウンロード
+  async function saveFile(blob, name) {
+    const file = new File([blob], name, { type: 'application/zip' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return true; } catch (err) {
+        if (err && err.name === 'AbortError') return false;
+      }
+    }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return true;
+  }
+
+  // 共有シートはタップの直後でないと開けないため、準備ができたら「保存」を押してもらう
+  const toastActs = $('#toastActs');
+  let pendingSave = null;
+  function askToSave(res) {
+    pendingSave = res;
+    showToast(T('backupReady', res.count, fmtBytes(res.zip.size)), 1);
+    toastActs.hidden = false;
+  }
+  function endSave() { pendingSave = null; toastActs.hidden = true; }
+  $('#toastOk').addEventListener('click', async () => {
+    if (!pendingSave) return;
+    const { zip, fname } = pendingSave;
+    endSave();
+    const ok = await saveFile(zip, fname);
+    if (ok) { showToast(T('exported')); hideToast(2400); } else toast.hidden = true;
+  });
+  $('#toastCancel').addEventListener('click', () => { endSave(); toast.hidden = true; });
+
+  async function importBackup(file) {
+    if (backupBusy) return;
+    backupBusy = true;
+    let added = 0, merged = 0, failed = 0;
+    try {
+      let zip, manifest;
+      try {
+        zip = await readZip(file);
+        const mf = zip.get('manifest.json');
+        manifest = mf && JSON.parse(await (await mf('application/json')).text());
+      } catch (err) { console.warn('read backup failed', err); }
+      if (!manifest || manifest.app !== 'Gallery' || !Array.isArray(manifest.photos)) {
+        showToast(T('notBackup')); hideToast(3200);
+        return;
+      }
+      // タグの一覧を統合（タグ名はそのまま）
+      for (const t of manifest.tags || []) if (typeof t === 'string' && t && !TAGS.includes(t)) TAGS.push(t);
+      saveTags();
+      const bySig = new Map();
+      for (const m of metaById.values()) bySig.set(m.sig, m);
+      const list = manifest.photos;
+      let done = 0;
+      const tick = () => showToast(T('importing', done, list.length), done / list.length);
+      tick();
+      for (const r of list) {
+        try {
+          const tags = Array.isArray(r.tags) ? r.tags.filter((t) => typeof t === 'string' && t) : [];
+          for (const t of tags) if (!TAGS.includes(t)) TAGS.push(t);
+          const memo = typeof r.memo === 'string' ? r.memo.slice(0, MEMO_MAX) : '';
+          const have = r.sig && bySig.get(r.sig);
+          if (have) {
+            // 登録済み: タグは合わせる。メモは空のときだけ入れる（書いたメモは上書きしない）
+            const set = new Set([...(have.tags || []), ...tags]);
+            const nextTags = TAGS.filter((t) => set.has(t));
+            const nextMemo = have.memo || memo;
+            if (nextTags.length !== (have.tags || []).length || (nextMemo || '') !== (have.memo || '')) {
+              if (nextTags.length) have.tags = nextTags;
+              if (nextMemo) have.memo = nextMemo;
+              await putMeta(have);
+            }
+            merged++;
+          } else {
+            const getP = zip.get(r.file);
+            if (!getP) throw new Error('missing ' + r.file);
+            const type = r.type || MIME[extOf(r.file)] || '';
+            const blob = await getP(type);
+            const getT = r.thumb && zip.get(r.thumb);
+            const thumb = getT ? await getT('image/jpeg') : await makeThumb(blob);
+            const date = Number(r.date) || Number(r.added) || Date.now();
+            const sig = r.sig || `${r.name}|${blob.size}|${date}`;
+            const rec = await addPhoto(blob, thumb, sig, date, { name: r.name, added: Number(r.added) || undefined, tags, memo });
+            sigs.add(sig);
+            bySig.set(sig, rec);
+            metaById.set(rec.id, rec);
+            all.push({ id: rec.id, date: rec.date });
+            sortItems();
+            queueRender();
+            added++;
+          }
+        } catch (err) {
+          console.warn('import failed', r && r.file, err);
+          failed++;
+        }
+        done++; tick();
+      }
+      saveTags();
+      sortItems();
+      render();
+      let msg = added ? T('imported', added) : T('noneAdded');
+      if (merged) msg += T('merged', merged);
+      if (failed) msg += T('failed', failed);
+      showToast(msg, 1);
+      hideToast(3600);
+      if (added && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    } finally {
+      backupBusy = false;
+    }
+  }
+
+  // メニュー（⋯）: バックアップと言語
+  function setMoreMenu(open) {
+    moreMenu.hidden = !open;
+    moreBtn.classList.toggle('on', open);
+    $('#exportBtn').disabled = !all.length || backupBusy;
+  }
+  moreBtn.addEventListener('click', () => setMoreMenu(moreMenu.hidden));
+  document.addEventListener('click', (e) => {
+    if (moreMenu.hidden) return;
+    if (!e.composedPath().some((n) => n === moreMenu || n === moreBtn)) setMoreMenu(false);
+  });
+  $('#exportBtn').addEventListener('click', async () => {
+    setMoreMenu(false);
+    endSave();
+    const res = await exportBackup();
+    if (res) askToSave(res);
+  });
+  for (const input of document.querySelectorAll('.backupInput')) {
+    input.addEventListener('change', () => {
+      setMoreMenu(false);
+      const f = input.files && input.files[0];
+      input.value = '';
+      if (f) importBackup(f);
+    });
+  }
+  // 確認用（コンソールから ZIP64 の書き出しを試す）
+  window.__galleryBackup = { exportBackup, readZip };
+
   /* ---- 言語の切り替え ---- */
   function applyLang() {
     document.documentElement.lang = lang;
@@ -1363,6 +1721,7 @@
     selectBtn.textContent = T(selecting ? 'cancel' : 'select');
   }
   langBtn.addEventListener('click', () => {
+    moreMenu.hidden = true;
     lang = lang === 'ja' ? 'en' : 'ja';
     localStorage.setItem('lang', lang);
     applyLang();

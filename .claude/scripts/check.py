@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""iPad Pro 13インチ（M4）/ iPhone 15 Pro の画面サイズ（WebKit）で動作確認する。
+"""iPad Pro 13インチ（M4）/ iPhone 15 Pro / iPhone SE の画面サイズ（WebKit）で動作確認する。
 
 使い方（リポジトリのルートで）:
     python3 .claude/skills/webapp-testing/scripts/with_server.py \
@@ -9,9 +9,9 @@
 スクリーンショットは引数で出力先を指定（既定: /tmp/gallery-check）。
 確認内容: 写真の追加 → 一覧（はみ出し無し）→ タップで全画面 → 左右スワイプ →
 情報パネル → メモ → 閉じる → タグ追加 → 再読み込み後のメモ →
-英語に切替（タグ名以外に日本語が残っていないか）→ 再読み込みで設定が残るか → 日本語に戻す。コンソールエラーがあれば失敗。
+⋯メニュー → 英語に切替（タグ名以外に日本語が残っていないか）→ 再読み込みで設定が残るか → 日本語に戻す。コンソールエラーがあれば失敗。
 """
-import io, os, sys, tempfile
+import base64, io, json, os, sys, tempfile, zipfile
 from playwright.sync_api import sync_playwright
 from PIL import Image, ImageDraw
 
@@ -84,14 +84,131 @@ JA_LEFT_JS = """() => {
 }"""
 
 
-def check(p, name, files):
-    problems = []
+def switch_lang(page):
+    """⋯ メニューから言語を切り替える"""
+    page.click('#moreBtn'); page.wait_for_selector('#moreMenu:not([hidden])')
+    page.click('#langBtn')
+
+
+def new_ctx(p, name):
     dev = CUSTOM.get(name) or {k: v for k, v in p.devices[name].items() if k != 'default_browser_type'}
     # 通常のコンテキストはプライベートブラウズ扱いで、IndexedDB に Blob を保存できない。
-    # 実際の Safari と同じ条件にするため、保存領域のあるコンテキストで開く。
     # 端末の言語は日本語（ユーザーの iPad と同じ）。それでも初期表示は英語になることを確認する
     ctx = p.webkit.launch_persistent_context(tempfile.mkdtemp(), **dev, locale='ja-JP', service_workers='block')
-    page = ctx.pages[0] if ctx.pages else ctx.new_page()
+    return ctx, (ctx.pages[0] if ctx.pages else ctx.new_page())
+
+
+def backup_roundtrip(p, files):
+    """バックアップ: 書き出し → ZIP の中身を確認 → 新しい端末で読み込み → もう一度読み込んで重複しない"""
+    problems = []
+    name = 'iPad Pro 13 (M4) landscape'
+    ctx, page = new_ctx(p, name)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(URL); page.wait_for_load_state('networkidle')
+    page.set_input_files('#fileInput', files[:3])
+    page.wait_for_function("document.querySelectorAll('.cell').length >= 3", timeout=30000)
+    page.wait_for_timeout(800)
+    page.locator('.cell').first.tap(); page.wait_for_selector('#viewer:not([hidden])')
+    page.click('#infoBtn'); page.wait_for_selector('#memo')
+    memo = 'Lightroom: Exposure +0.3\n改行もある'
+    page.fill('#memo', memo); page.wait_for_timeout(900)
+    page.click('#infoBtn'); page.wait_for_timeout(300)  # 情報パネルを閉じてからタグ
+    page.click('#vtagAdd'); page.wait_for_timeout(200)
+    page.once('dialog', lambda d: d.accept('鳥'))
+    page.click('#vtagMenu .tagact[data-act="new"]'); page.wait_for_timeout(400)
+    page.click('#closeBtn'); page.wait_for_timeout(400)
+
+    page.click('#moreBtn'); page.wait_for_selector('#moreMenu:not([hidden])')
+    page.screenshot(path=f'{OUT}/backup-0-menu.png')
+    page.click('#exportBtn')
+    page.wait_for_selector('#toastActs:not([hidden])', timeout=30000)
+    page.screenshot(path=f'{OUT}/backup-1-ready.png')
+    with page.expect_download() as dl:
+        page.click('#toastOk')
+    zpath = os.path.join(OUT, 'backup.zip')
+    dl.value.save_as(zpath)
+    page.wait_for_timeout(300)
+    ctx.close()
+
+    with zipfile.ZipFile(zpath) as z:
+        if z.testzip() is not None: problems.append('バックアップ ZIP が壊れている')
+        man = json.loads(z.read('manifest.json'))
+        if len(man['photos']) != 3: problems.append(f"写真の数が違う: {len(man['photos'])}")
+        withmemo = [x for x in man['photos'] if x.get('memo') == memo]
+        if not withmemo or withmemo[0].get('tags') != ['鳥']: problems.append('メモ・タグが書き出されていない')
+        for x in man['photos']:
+            if x['file'] not in z.namelist() or x.get('thumb') not in z.namelist(): problems.append(f"中身が足りない: {x['file']}")
+        names = sorted(n for n in z.namelist() if n.startswith('photos/'))
+        if [z.read(n) for n in names] != [f['buffer'] for f in files[:3]] and \
+           sorted(z.read(n) for n in names) != sorted(f['buffer'] for f in files[:3]):
+            problems.append('書き出した写真が元の写真と一致しない')
+
+    # 新しい端末（空の状態）で、空の画面のリンクから読み込む
+    ctx, page = new_ctx(p, name)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(URL); page.wait_for_load_state('networkidle')
+    page.screenshot(path=f'{OUT}/backup-2-empty.png')
+    page.set_input_files('#empty .backupInput', zpath)
+    page.wait_for_function("document.querySelectorAll('.cell').length >= 3", timeout=30000)
+    page.wait_for_timeout(600)
+    page.screenshot(path=f'{OUT}/backup-3-restored.png')
+    got = page.evaluate("""async () => {
+      const d = await new Promise(r => { const q = indexedDB.open('gallery'); q.onsuccess = () => r(q.result); });
+      const all = await new Promise(r => { const q = d.transaction('meta').objectStore('meta').getAll(); q.onsuccess = () => r(q.result); });
+      return { n: all.length, memo: all.map(m => m.memo || ''), tags: all.map(m => m.tags || []), tagList: JSON.parse(localStorage.getItem('tagList') || '[]') };
+    }""")
+    if got['n'] != 3: problems.append(f"読み込んだ写真の数が違う: {got['n']}")
+    if memo not in got['memo']: problems.append('読み込み後にメモが無い')
+    if ['鳥'] not in got['tags'] or got['tagList'] != ['鳥']: problems.append('読み込み後にタグが無い')
+    if not page.is_visible('#tagcloud'): problems.append('読み込み後にタグクラウドが出ない')
+
+    # 同じバックアップをもう一度（メニューから）→ 増えない
+    page.click('#moreBtn'); page.wait_for_selector('#moreMenu:not([hidden])')
+    page.set_input_files('#moreMenu .backupInput', zpath)
+    page.wait_for_timeout(2500)
+    if page.locator('.cell').count() != 3: problems.append('もう一度読み込むと写真が重複した')
+    page.screenshot(path=f'{OUT}/backup-4-again.png')
+
+    # ZIP64 で書き出しても読める（4GB 超の場合の形式）
+    b64 = page.evaluate("""async () => {
+      const r = await window.__galleryBackup.exportBackup(true);
+      const m = await window.__galleryBackup.readZip(r.zip);
+      const ok = m.has('manifest.json') && [...m.keys()].filter(k => k.startsWith('photos/')).length === 3;
+      const buf = new Uint8Array(await r.zip.arrayBuffer());
+      let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      return ok ? btoa(s) : '';
+    }""")
+    if not b64: problems.append('ZIP64 で書き出したものを読めない')
+    else:
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(b64))) as z:
+            if z.testzip() is not None or len(z.namelist()) != 7: problems.append('ZIP64 の ZIP が壊れている')
+    ctx.close()
+
+    # 圧縮し直した ZIP（他のアプリで作り直した場合）と、バックアップでないファイル
+    zdef = os.path.join(OUT, 'backup-deflate.zip')
+    with zipfile.ZipFile(zpath) as zi, zipfile.ZipFile(zdef, 'w', zipfile.ZIP_DEFLATED) as zo:
+        for n in zi.namelist(): zo.writestr(n, zi.read(n))
+    bad = os.path.join(OUT, 'not-backup.zip')
+    with open(bad, 'wb') as f: f.write(files[0]['buffer'])
+    ctx, page = new_ctx(p, name)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(URL); page.wait_for_load_state('networkidle')
+    page.set_input_files('#empty .backupInput', bad); page.wait_for_timeout(800)
+    if 'Gallery' not in (page.text_content('#toastText') or '') or page.locator('.cell').count(): problems.append('バックアップでないファイルの案内が出ない')
+    page.set_input_files('#empty .backupInput', zdef)
+    try:
+        page.wait_for_function("document.querySelectorAll('.cell').length >= 3", timeout=30000)
+    except Exception:
+        problems.append('圧縮し直した ZIP を読み込めない')
+    ctx.close()
+    problems += [f'コンソールエラー: {e}' for e in errors]
+    return problems
+
+
+def check(p, name, files):
+    problems = []
+    ctx, page = new_ctx(p, name)
     errors = []
     page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -101,7 +218,7 @@ def check(p, name, files):
     # 初期設定は英語（端末が日本語でも）。以降の確認は日本語に切り替えて行う
     if page.evaluate('document.documentElement.lang') != 'en': problems.append('初期表示が英語になっていない')
     page.screenshot(path=f'{OUT}/{slug}-0-empty-en.png')
-    page.click('#langBtn'); page.wait_for_timeout(200)
+    switch_lang(page); page.wait_for_timeout(200)
     page.screenshot(path=f'{OUT}/{slug}-0-empty.png')
     page.set_input_files('#fileInput', files)
     page.wait_for_function(f"document.querySelectorAll('.cell').length >= {len(files)}", timeout=30000)
@@ -124,6 +241,12 @@ def check(p, name, files):
         .filter(b => b.offsetParent && b.getBoundingClientRect().height > 60).map(b => b.id)""")
     if wrapped: problems.append(f'ヘッダーのボタンが崩れている: {wrapped}')
     page.screenshot(path=f'{OUT}/{slug}-1-grid.png')
+    page.click('#moreBtn'); page.wait_for_selector('#moreMenu:not([hidden])')
+    overflow('⋯メニュー')
+    mm = page.evaluate("(() => { const r = document.querySelector('#moreMenu').getBoundingClientRect(); return [r.left, r.right, innerWidth]; })()")
+    if mm[0] < 0 or mm[1] > mm[2]: problems.append(f'⋯メニューが画面からはみ出している {mm}')
+    page.screenshot(path=f'{OUT}/{slug}-1-menu.png')
+    page.click('#moreBtn'); page.wait_for_timeout(200)
 
     page.locator('.cell').first.tap()
     page.wait_for_selector('#viewer:not([hidden])')
@@ -176,7 +299,7 @@ def check(p, name, files):
     page.click('#closeBtn'); page.wait_for_timeout(400)
 
     # 言語切替: 英語にして、タグ名以外に日本語が残っていないか
-    page.click('#langBtn'); page.wait_for_timeout(300)
+    switch_lang(page); page.wait_for_timeout(300)
     if page.evaluate('document.documentElement.lang') != 'en': problems.append('英語に切り替わらない')
     overflow('英語の一覧')
     wrapped = page.evaluate(JA_LEFT_JS)
@@ -192,7 +315,7 @@ def check(p, name, files):
     page.reload(); page.wait_for_load_state('networkidle'); page.wait_for_selector('.cell')
     if page.evaluate('document.documentElement.lang') != 'en': problems.append('再読み込みで言語設定が戻った')
     overflow('英語で再読み込み')
-    page.click('#langBtn'); page.wait_for_timeout(300)
+    switch_lang(page); page.wait_for_timeout(300)
     if page.text_content('#sortBtn').strip() not in ('古い順', '新しい順'): problems.append('日本語に戻らない')
 
     problems += [f'コンソールエラー: {e}' for e in errors]
@@ -209,6 +332,10 @@ def main():
             print(('NG ' if probs else 'OK ') + name)
             for x in probs: print('   - ' + x)
             failed |= bool(probs)
+        probs = backup_roundtrip(p, files)
+        print(('NG ' if probs else 'OK ') + 'バックアップ（書き出し → 読み込み）')
+        for x in probs: print('   - ' + x)
+        failed |= bool(probs)
     print(f'スクリーンショット: {OUT}')
     sys.exit(1 if failed else 0)
 
