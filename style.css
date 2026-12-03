@@ -398,7 +398,7 @@ body.selecting .cell.sel::after {
 #memo {
   display: block;
   width: 100%;
-  min-height: 48px;
+  min-height: 84px; /* 3行ほど */
   max-height: 40vh;
   resize: none;
   padding: 8px 10px;
