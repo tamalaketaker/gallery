@@ -1,0 +1,83 @@
+# CLAUDE.md
+
+iPad / iPhone 向けの軽量な写真ギャラリー Web アプリ（PWA）。
+GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
+
+このファイルは、このリポジトリで作業するときに必ず守る方針をまとめたもの。
+迷ったら「軽さ」と「写真を外に出さない」を最優先にする。
+
+## 絶対に守ること
+
+### 1. フレームワーク・ライブラリは使わない
+- HTML / CSS / JavaScript（素の ES2020 程度）だけで書く。React / Vue / jQuery / Tailwind などは入れない。
+- npm パッケージ、ビルド、バンドル、トランスパイルは使わない。リポジトリのファイルがそのまま公開物。
+- 外部 CDN やWebフォントも読み込まない（オフライン動作と速度のため）。書体は端末内蔵のシステムフォントのみ。
+- アイコン・ロゴは `index.html` 内の SVG `<symbol>` で描く。画像ファイルを増やさない。
+
+### 2. iPad の Safari で軽快に動くこと
+- 実際の利用環境は **iPad / iPhone の Safari と、ホーム画面に追加した PWA**。Chromium での動作確認だけで完了としない。
+- 描画が重い CSS は使わない: `backdrop-filter`（ぼかし）、大きな `filter: blur()` / `drop-shadow()`、常時動くアニメーション。
+  - 実例: 全画面表示のぼかし背景は写真切替でカクついたので削除した。
+- 一覧のサムネイルは IntersectionObserver で遅延読み込みし、画面から遠いものは objectURL を解放する。
+- 全画面表示で保持する元画像は前後3枚分だけ。不要な objectURL は必ず `URL.revokeObjectURL` する。
+- 写真の取り込みは1枚ずつ順番に処理する（大きな画像を同時にデコードしない）。
+- 動きは操作に応じたものだけにする。`prefers-reduced-motion` を尊重する。
+
+### 3. 写真は外部に送らない
+- 写真・サムネイル・Exif（位置情報を含む）・タグを、ネットワークに送る処理を書かない。`fetch` / `XMLHttpRequest` / `sendBeacon` / 外部画像の読み込みなどで写真データを扱わない。
+- 解析・広告・エラー収集などの外部サービスは入れない。
+- 位置情報は数値で表示するだけ。地図サービスや逆ジオコーディングは使わない。
+- 保存先は端末内だけ（下記「データ」）。Service Worker がキャッシュするのはアプリ本体のファイルのみ。
+- アプリ内の削除は、アプリ内のコピーを消すだけ。iPad の「写真」ライブラリには触れない（触れられない）。
+
+## データ（互換性に注意）
+
+| 保存先 | 内容 |
+| --- | --- |
+| IndexedDB `gallery`（version 1） `meta` | `{ id, sig, added, date, tags }` 一覧表示用。`date` は撮影日時（Exif → ファイル日付 → 取り込み日時） |
+| IndexedDB `thumbs` | `{ id, blob }` サムネイル（短辺 400px の JPEG） |
+| IndexedDB `photos` | `{ id, blob, name }` 元画像 |
+| localStorage | `order`（並び順）、`cellSize`（表示サイズ）、`tagList`（タグの一覧） |
+
+- **IndexedDB のバージョンやストア構成を変えない。** `simple` ブランチ版と同じ公開 URL（同じ保存領域）を共有するため、version を上げると古い版が開けなくなる。新しい項目は既存レコードへのフィールド追加か localStorage で対応する。
+- 既存データが無い・古い場合でも動くようにする（例: `date` が無い写真は起動時に補完、`tags` が無ければ空扱い）。
+- 削除系の処理（`deletePhotos`、タグ削除など）を変更するときは特に慎重に。ユーザーの写真が消える。
+
+## 実装上の注意（過去に起きた問題）
+
+- **Service Worker の `CACHE` 名を、アプリのファイルを変えるたびに上げる**（`sw.js` の `gallery-vNN`）。
+- Service Worker はネットワーク優先（オンライン時は `cache: 'no-cache'` で最新を取得、キャッシュはオフライン時のみ）。
+  - 実例: 以前の stale-while-revalidate では新しい `index.html` と古い `app.js` が混ざり、全画面表示が真っ黒になった。
+- **タッチ操作は Touch Events で処理する**（`touchstart` / `touchmove` / `touchend`）。マウス・ペンは Pointer Events。
+  - 実例: iOS Safari では2本指の Pointer Events が標準ピンチに取られ、ピンチ拡大が動かなかった。
+  - 全画面表示では `touchmove` を `preventDefault` してページ全体の拡大を止める。ボタンや情報パネル（スクロールさせたい要素）は除外する。
+- iPhone 縦（幅 600px 以下）でヘッダーが崩れないこと。ボタンの文字は改行させない（`white-space: nowrap`）。幅 320px（iPhone SE）でも確認する。
+- 文字列を `innerHTML` に入れるときは必ずエスケープする（Exif やタグ名はユーザー由来の文字列）。
+
+## デザイン
+
+方針は「白い額縁が並ぶ夜の展示室」。装飾は額縁だけ、色は写真だけが持つ。
+大きく見た目を変えるときは `.claude/skills/frontend-design` を使う。ごちゃごちゃさせず、シンプルに。
+
+- 配色: 背景 `#000000` / 文字・額縁 `#ECEAE4` / 補足 `#8C8A84` / パネル `#1D1D1B` / 削除 `#E5534B`（`style.css` の `:root`）。
+- 書体: システムのゴシック系（`-apple-system`, Hiragino Sans）で統一。明朝やWebフォントは使わない。
+- グラデーション、影、ぼかし、色付きのアクセントは使わない。
+- 一覧の写真は白い線の額縁に入れる。チェックボックスなども四角で揃える。
+- ロゴ: 額縁にとまり、光るもの（自分のお宝）を飾っているカラス（`index.html` の `#crow`）。
+- 文言は短く、操作した結果がわかる言葉にする（例: ボタン「追加」→ 通知「追加しました」）。
+
+## 作業の流れ
+
+- 作業ブランチ（現在は `complex`。`simple` は旧版を残したブランチ）で変更してコミット・push する。`main` には直接 push しない。
+- 公開は `main` へのプルリクエストをユーザーがマージして行う。マージ後、GitHub Pages が自動で再公開する（Actions の「pages build and deployment」）。
+  - マージ用ページ: `https://github.com/tamalaketaker/gallery/compare/main...<ブランチ名>`
+- 機能を変えたら `README.md` も更新する。
+
+## 動作確認
+
+- ローカル: `python3 -m http.server 8000` → `http://localhost:8000/`
+- Playwright（Chromium）で iPad（`iPad Pro 11` / landscape）、iPhone（`iPhone 15`、`iPhone SE`）をエミュレートして確認する。
+  - 2本指の操作は CDP の `Input.dispatchTouchEvent` で送る。
+  - コンソールエラーが無いこと、横にはみ出さないこと（`scrollWidth === innerWidth`）を確認する。
+  - Service Worker の影響を避けるときは `serviceWorkers: 'block'`。更新時の挙動を見るときは有効にして確認する。
+- ただしエミュレーションは実機の Safari と挙動が違うことがある。**タッチ操作・キャッシュ・PWA に関わる変更は、ユーザーに実機での確認を依頼する。**
