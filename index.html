@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -40,35 +40,35 @@
   <header id="bar">
     <div class="brand">
       <h1 id="title" class="logo"><svg class="crow" aria-hidden="true"><use href="#crow"/></svg><span>Gallery</span></h1>
-      <div id="count" data-i18n="stored">端末内に保存</div>
+      <div id="count" data-i18n="stored">Saved on this device</div>
     </div>
     <div class="actions">
-      <button id="langBtn" class="btn lang" data-i18n="lang" data-i18n-aria="langAria" aria-label="Switch to English">EN</button>
-      <button id="sortBtn" class="btn" data-i18n-aria="sortAria" aria-label="並び順切替" hidden><svg><use href="#i-sort"/></svg><span>古い順</span></button>
-      <button id="sizeBtn" class="btn icon" data-i18n-aria="sizeAria" aria-label="表示サイズ切替" hidden><svg><use href="#i-grid"/></svg></button>
-      <button id="selectBtn" class="btn" hidden>選択</button>
-      <button id="tagSelBtn" class="btn" hidden disabled><svg><use href="#i-tag"/></svg><span data-i18n="tag">タグ</span></button>
-      <button id="deleteSelBtn" class="btn danger" hidden disabled><svg><use href="#i-trash"/></svg><span>削除</span></button>
+      <button id="langBtn" class="btn lang" data-i18n="lang" data-i18n-aria="langAria" aria-label="日本語に切り替え">日本語</button>
+      <button id="sortBtn" class="btn" data-i18n-aria="sortAria" aria-label="Change order" hidden><svg><use href="#i-sort"/></svg><span>Oldest</span></button>
+      <button id="sizeBtn" class="btn icon" data-i18n-aria="sizeAria" aria-label="Change thumbnail size" hidden><svg><use href="#i-grid"/></svg></button>
+      <button id="selectBtn" class="btn" hidden>Select</button>
+      <button id="tagSelBtn" class="btn" hidden disabled><svg><use href="#i-tag"/></svg><span data-i18n="tag">Tag</span></button>
+      <button id="deleteSelBtn" class="btn danger" hidden disabled><svg><use href="#i-trash"/></svg><span>Delete</span></button>
       <label class="btn primary" id="addBtn">
-        <svg><use href="#i-plus"/></svg><span data-i18n="add">追加</span>
+        <svg><use href="#i-plus"/></svg><span data-i18n="add">Add</span>
         <input id="fileInput" type="file" accept="image/*" multiple hidden>
       </label>
     </div>
   </header>
 
-  <div id="tagMenu" hidden role="menu" data-i18n-aria="tagMenuAria" aria-label="選択した写真のタグ"></div>
+  <div id="tagMenu" hidden role="menu" data-i18n-aria="tagMenuAria" aria-label="Tags for selected photos"></div>
 
-  <nav id="tagcloud" hidden data-i18n-aria="tagcloudAria" aria-label="タグクラウド"></nav>
+  <nav id="tagcloud" hidden data-i18n-aria="tagcloudAria" aria-label="Tags"></nav>
 
-  <main id="grid" data-i18n-aria="gridAria" aria-label="写真一覧"></main>
+  <main id="grid" data-i18n-aria="gridAria" aria-label="Photos"></main>
 
   <section id="empty" hidden>
     <h2 class="logo"><svg class="crow" aria-hidden="true"><use href="#crow"/></svg><span>Gallery</span></h2>
     <label class="frame-cta">
-      <span class="frame-in"><svg><use href="#i-plus"/></svg><span data-i18n="pick">写真を選ぶ</span></span>
+      <span class="frame-in"><svg><use href="#i-plus"/></svg><span data-i18n="pick">Choose photos</span></span>
       <input id="fileInput2" type="file" accept="image/*" multiple hidden>
     </label>
-    <p class="note" data-i18n="note">写真はローカルに保存され、外部には送信されません</p>
+    <p class="note" data-i18n="note">Photos are stored on this device and never uploaded.</p>
   </section>
 
   <div id="toast" hidden>
@@ -76,27 +76,27 @@
     <span id="toastText"></span>
   </div>
 
-  <div id="viewer" hidden role="dialog" data-i18n-aria="viewerAria" aria-label="写真ビューア">
+  <div id="viewer" hidden role="dialog" data-i18n-aria="viewerAria" aria-label="Photo viewer">
     <div id="track">
       <div class="slide"><img alt=""></div>
       <div class="slide"><img alt=""></div>
       <div class="slide"><img alt=""></div>
     </div>
     <div id="vbar">
-      <button id="closeBtn" class="btn round" data-i18n-aria="close" aria-label="閉じる"><svg><use href="#i-close"/></svg></button>
+      <button id="closeBtn" class="btn round" data-i18n-aria="close" aria-label="Close"><svg><use href="#i-close"/></svg></button>
       <div id="vtitle">
         <div id="vdate"></div>
         <div id="vtime"></div>
       </div>
       <div class="vact">
-        <button id="infoBtn" class="btn round" data-i18n-aria="info" aria-label="写真の情報"><svg><use href="#i-info"/></svg></button>
-        <button id="vdelBtn" class="btn round danger" data-i18n-aria="del" aria-label="削除"><svg><use href="#i-trash"/></svg></button>
+        <button id="infoBtn" class="btn round" data-i18n-aria="info" aria-label="Photo info"><svg><use href="#i-info"/></svg></button>
+        <button id="vdelBtn" class="btn round danger" data-i18n-aria="del" aria-label="Delete"><svg><use href="#i-trash"/></svg></button>
       </div>
     </div>
-    <aside id="info" hidden data-i18n-aria="info" aria-label="写真の情報"></aside>
+    <aside id="info" hidden data-i18n-aria="info" aria-label="Photo info"></aside>
     <div id="vfoot">
-      <div id="vtagMenu" hidden role="menu" data-i18n-aria="vtagMenuAria" aria-label="タグを選ぶ"></div>
-      <div id="vtags" data-i18n-aria="vtagsAria" aria-label="この写真のタグ"></div>
+      <div id="vtagMenu" hidden role="menu" data-i18n-aria="vtagMenuAria" aria-label="Choose tags"></div>
+      <div id="vtags" data-i18n-aria="vtagsAria" aria-label="Tags on this photo"></div>
       <span id="vpos"></span>
     </div>
   </div>

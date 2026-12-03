@@ -150,7 +150,7 @@
     },
   };
   let lang = localStorage.getItem('lang');
-  if (!(lang in STR)) lang = /^ja\b/i.test(navigator.language || '') ? 'ja' : 'en';
+  if (!(lang in STR)) lang = 'en'; // 初期設定は英語（切り替えた言語は端末に記憶）
   const T = (key, ...a) => { const v = STR[lang][key]; return typeof v === 'function' ? v(...a) : v; };
 
   const $ = (s) => document.querySelector(s);

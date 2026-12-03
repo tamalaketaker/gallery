@@ -89,7 +89,7 @@ def check(p, name, files):
     dev = CUSTOM.get(name) or {k: v for k, v in p.devices[name].items() if k != 'default_browser_type'}
     # 通常のコンテキストはプライベートブラウズ扱いで、IndexedDB に Blob を保存できない。
     # 実際の Safari と同じ条件にするため、保存領域のあるコンテキストで開く。
-    # 端末の言語は日本語（ユーザーの iPad と同じ）。英語は画面の切替ボタンで確認する
+    # 端末の言語は日本語（ユーザーの iPad と同じ）。それでも初期表示は英語になることを確認する
     ctx = p.webkit.launch_persistent_context(tempfile.mkdtemp(), **dev, locale='ja-JP', service_workers='block')
     page = ctx.pages[0] if ctx.pages else ctx.new_page()
     errors = []
@@ -98,6 +98,10 @@ def check(p, name, files):
     slug = name.replace(' ', '_').replace('(', '').replace(')', '')
 
     page.goto(URL); page.wait_for_load_state('networkidle')
+    # 初期設定は英語（端末が日本語でも）。以降の確認は日本語に切り替えて行う
+    if page.evaluate('document.documentElement.lang') != 'en': problems.append('初期表示が英語になっていない')
+    page.screenshot(path=f'{OUT}/{slug}-0-empty-en.png')
+    page.click('#langBtn'); page.wait_for_timeout(200)
     page.screenshot(path=f'{OUT}/{slug}-0-empty.png')
     page.set_input_files('#fileInput', files)
     page.wait_for_function(f"document.querySelectorAll('.cell').length >= {len(files)}", timeout=30000)

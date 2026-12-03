@@ -1,7 +1,7 @@
 {
   "name": "Gallery",
   "short_name": "Gallery",
-  "description": "iPad内だけに保存する軽量写真ギャラリー",
+  "description": "A lightweight photo gallery that keeps your photos on your device",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",

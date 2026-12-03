@@ -1,110 +1,110 @@
 # Gallery
 
-日本語 | [English](README.en.md)
+English | [日本語](README.ja.md)
 
-iPad / iPhone 向けの軽量な写真ギャラリー Web アプリです。
-HTML / CSS / JavaScript のみ（フレームワーク・外部ライブラリ・ビルド不要）。
+A lightweight photo gallery web app for iPad and iPhone.
+Plain HTML / CSS / JavaScript only — no framework, no external libraries, no build step.
 
-公開 URL: https://tamalaketaker.github.io/gallery/
+Live: https://tamalaketaker.github.io/gallery/
 
-## 機能
+## Features
 
-### 一覧
-- 「追加」（または「写真を選ぶ」）から写真を選んで読み込み（複数選択可・同じ写真の重複はスキップ）
-- 撮影日（Exif の DateTimeOriginal、なければファイルの日付）で **月ごと** にまとめて表示
-- 右上のボタンで **古い順 ⇔ 新しい順** を切り替え（設定は端末に記憶）
-- 表示サイズを 3 段階で切り替え（iPad: 大きめ / iPhone: 4・3・2 列）
-- 「選択」モードでまとめて削除・タグ付け
-- タグクラウドでタグごとに絞り込み
-- サムネイルは遅延読み込み。画面から遠いものは自動でメモリ解放
+### Grid
+- Tap **Add** (or **Choose photos**) to import photos (multiple selection; duplicates are skipped)
+- Photos are grouped **by month** using the capture date (Exif DateTimeOriginal, or the file date)
+- Toggle **Oldest ⇔ Newest** with the button at the top right (remembered on the device)
+- Three thumbnail sizes (larger on iPad; 4 / 3 / 2 columns on iPhone)
+- **Select** mode to delete or tag several photos at once
+- Filter by tag with the tag cloud
+- Thumbnails load lazily, and ones far off-screen are released from memory
 
-### 全画面表示（写真をタップ）
-- 左右スワイプで前後の写真へ、下スワイプ／✕ で閉じる
-- **ピンチで拡大・縮小**（最大 6 倍）、拡大中は 1 本指で移動
-- **ダブルタップ** で 2.5 倍に拡大 ⇔ 元に戻す
-- **1 回タップ**（または ⓘ ボタン）で **Exif 情報** を表示 ⇔ 非表示
-  - 撮影日時、カメラ・レンズ、ISO、焦点距離（35mm 換算）、絞り、シャッタースピード、露出補正
-  - ファイル名、解像度、ファイルサイズ、形式、フラッシュ、ホワイトバランス、ソフトウェア、位置（緯度・経度・標高）
-- **メモ**: 情報パネルの上部に、写真ごとのメモ（レタッチの内容など）を書ける。入力すると自動で保存。メモがある写真は ⓘ に小さな印
-- 「タグ追加」で写真にタグを付ける・外す。新しいタグも作れる
-- 🗑 で削除
-- iPad / Mac のトラックパッドでのピンチ・スクロールにも対応
+### Full screen (tap a photo)
+- Swipe left / right for the next / previous photo; swipe down or tap ✕ to close
+- **Pinch to zoom** (up to 6×); drag with one finger while zoomed
+- **Double-tap** to zoom to 2.5× and back
+- **Single tap** (or the ⓘ button) shows / hides the **Exif info**
+  - Date and time, camera and lens, ISO, focal length (35mm equivalent), aperture, shutter speed, exposure compensation
+  - File name, resolution, file size, format, flash, white balance, software, location (latitude, longitude, altitude)
+- **Notes**: write a note for each photo (retouching details, etc.) at the top of the info panel. Saved automatically as you type. Photos with a note get a small mark on ⓘ
+- **Add tag** to add or remove tags on a photo, or create new tags
+- 🗑 to delete
+- Trackpad pinch and scroll on iPad / Mac are supported too
 
-### その他
-- **日本語 / 英語** をヘッダーのボタンで切り替え（初回は端末の言語に合わせる。設定は端末に記憶。タグ名は翻訳しない）
-- ダークテーマ
-- iPad と iPhone（縦・横）の両方に対応したレイアウト（iPhone SE など幅の狭い画面ではロゴをカラスだけに）
-- ホーム画面に追加できる PWA。一度開けばオフラインでも動作
+### Other
+- Switch between **English / Japanese** with the button in the header (English by default; your choice is remembered on the device; tag names are not translated)
+- Dark theme
+- Layouts for iPad and iPhone, portrait and landscape (on narrow screens like iPhone SE, the logo shows only the crow)
+- Installable PWA that works offline once opened
 
-## プライバシー
+## Privacy
 
-写真は **端末内（Safari の IndexedDB）にのみ保存** されます。
-サーバーへのアップロードや外部への通信は一切行いません。
-Service Worker がキャッシュするのはアプリ本体のファイルだけです。
-Exif の位置情報も数値で表示するだけで、地図サービスなどへは送りません。
+Photos are stored **only on your device (Safari's IndexedDB)**.
+Nothing is uploaded and the app makes no external requests.
+The service worker caches only the app's own files.
+Exif location is shown as numbers only — it is never sent to a map service.
 
-アプリ内で削除しても、iPad の「写真」アプリには影響しません（取り込んだ写真はコピーです）。
+Deleting in the app does not affect the Photos app on your iPad (imported photos are copies).
 
-> **注意**
-> - Safari の「履歴とWebサイトデータを消去」を行うと、保存した写真も消えます。
->   消えにくくするため、読み込み時に `navigator.storage.persist()` で永続化を要求しています。
-> - ホーム画面に追加したアプリと Safari で開いたページは、保存場所が別々です。
-> - 写真選択時に位置情報が外されることがあります（写真選択画面の「オプション」で設定）。
+> **Notes**
+> - Clearing Safari's "History and Website Data" also deletes your saved photos.
+>   To make this less likely, the app requests persistent storage with `navigator.storage.persist()` when importing.
+> - The Home Screen app and the page opened in Safari use separate storage.
+> - Location data may be removed when you pick photos (see "Options" in the photo picker).
 
-## 使い方
+## How to use
 
-### iPad / iPhone のホーム画面に追加
+### Add to the Home Screen on iPad / iPhone
 
-Safari で公開 URL を開き、共有ボタン →「ホーム画面に追加」。
+Open the live URL in Safari, then tap Share → "Add to Home Screen".
 
-### 更新の反映
+### Updates
 
-新しい版を公開すると、次に開いたときに自動で切り替わります（必要なら 1 回自動で再読み込みします）。
-すぐに反映されない場合は、アプリを一度閉じて開き直すか、Safari でリロードしてください。
+When a new version is published, it is picked up the next time you open the app (it may reload once automatically).
+If it doesn't show up right away, close and reopen the app, or reload in Safari.
 
-## 開発の流れ
+## Development
 
-1. 作業用ブランチで変更し、push
-2. `main` へのプルリクエストを作成してマージ
-3. `main` の更新で GitHub Pages が自動で再公開（Actions の「pages build and deployment」が ✅ になれば完了）
+1. Make changes on a working branch and push
+2. Open a pull request to `main` and merge it
+3. GitHub Pages republishes from `main` automatically (done when the "pages build and deployment" action is ✅)
 
-GitHub Pages の設定: **Settings → Pages** で Source を「Deploy from a branch」、Branch を `main` / `/ (root)`。
-すべて相対パスなので、サブパス（`/gallery/`）でもそのまま動作します。
+GitHub Pages settings: **Settings → Pages**, Source "Deploy from a branch", Branch `main` / `/ (root)`.
+All paths are relative, so it works under a sub-path (`/gallery/`) as is.
 
-### 変更時の注意
+### When changing files
 
-アプリのファイルを変更したら、`sw.js` の `CACHE` の値を上げてください（例: `gallery-v11` → `gallery-v12`）。
-古いキャッシュが確実に入れ替わります。
+After changing any app file, bump `CACHE` in `sw.js` (e.g. `gallery-v11` → `gallery-v12`)
+so old caches are replaced reliably.
 
-Service Worker はネットワーク優先です。オンライン時は常に最新のファイルを取得し、
-キャッシュはオフライン時だけ使います（ファイル同士の版ずれを防ぐため）。
+The service worker is network-first: when online it always fetches the latest files,
+and the cache is used only offline (to avoid mixing file versions).
 
-画面の文言は `app.js` 冒頭の `STR`（`ja` / `en`）にまとめています。文言を足すときは両方の言語に追加してください。
+UI text lives in `STR` (`ja` / `en`) at the top of `app.js`. When adding text, add both languages.
 
-### ローカルで試す
+### Run locally
 
 ```sh
 python3 -m http.server 8000
-# http://localhost:8000/ を開く
+# open http://localhost:8000/
 ```
 
-## ファイル構成
+## Files
 
 ```
-index.html             画面（アイコンは SVG で埋め込み）
-style.css              スタイル（ダークテーマ・iPhone 向けレイアウト）
-app.js                 アプリ本体（IndexedDB 保存・Exif 読み取り・一覧・全画面表示・ジェスチャー・日本語/英語の文言）
-sw.js                  Service Worker（アプリ本体のオフラインキャッシュ）
-manifest.webmanifest   PWA マニフェスト
-icons/                 アイコン（192 / 512 / apple-touch-icon）
-.nojekyll              GitHub Pages で Jekyll 処理を無効化
-README.en.md           この README の英語版
+index.html             Markup (icons are inline SVG)
+style.css              Styles (dark theme, iPhone layout)
+app.js                 The app (IndexedDB storage, Exif reading, grid, full screen, gestures, Japanese/English text)
+sw.js                  Service worker (offline cache of the app files)
+manifest.webmanifest   PWA manifest
+icons/                 Icons (192 / 512 / apple-touch-icon)
+.nojekyll              Disables Jekyll on GitHub Pages
+README.ja.md           This README in Japanese
 ```
 
-### データの保存形式（IndexedDB `gallery`）
+### Data format (IndexedDB `gallery`)
 
-| ストア | 内容 |
+| Store | Contents |
 | --- | --- |
-| `meta` | `{ id, sig, added, date, tags, memo }` 一覧表示用（`date` は撮影日時、`memo` は写真ごとのメモ） |
-| `thumbs` | `{ id, blob }` サムネイル（短辺 400px の JPEG） |
-| `photos` | `{ id, blob, name }` 元画像 |
+| `meta` | `{ id, sig, added, date, tags, memo }` for the grid (`date` is the capture time, `memo` is the photo's note) |
+| `thumbs` | `{ id, blob }` thumbnail (JPEG, 400px on the short side) |
+| `photos` | `{ id, blob, name }` original image |
