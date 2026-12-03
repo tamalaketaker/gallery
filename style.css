@@ -342,7 +342,7 @@ body.selecting .cell.sel::after {
 @keyframes vin { from { opacity: 0; } }
 
 #track { position: absolute; inset: 0; }
-#track.anim { transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
+#track.anim { transition: transform .42s cubic-bezier(.25, .8, .3, 1); }
 .slide {
   position: absolute;
   top: 0;
