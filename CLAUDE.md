@@ -37,7 +37,7 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
 | IndexedDB `gallery`（version 1） `meta` | `{ id, sig, added, date, tags, memo }` 一覧表示用。`memo` は写真ごとのメモ（無ければ空扱い）。`date` は撮影日時（Exif → ファイル日付 → 取り込み日時） |
 | IndexedDB `thumbs` | `{ id, blob }` サムネイル（短辺 400px の JPEG） |
 | IndexedDB `photos` | `{ id, blob, name }` 元画像 |
-| localStorage | `order`（並び順）、`cellSize`（表示サイズ）、`tagList`（タグの一覧）、`lang`（表示言語 `en` / `ja`） |
+| localStorage | `order`（並び順）、`cellSize`（表示サイズ）、`tagList`（タグの一覧。初めて使うときは空）、`lang`（表示言語 `en` / `ja`） |
 
 - **IndexedDB のバージョンやストア構成を変えない。** `simple` ブランチ版と同じ公開 URL（同じ保存領域）を共有するため、version を上げると古い版が開けなくなる。新しい項目は既存レコードへのフィールド追加か localStorage で対応する。
 - 既存データが無い・古い場合でも動くようにする（例: `date` が無い写真は起動時に補完、`tags` が無ければ空扱い）。
