@@ -126,7 +126,9 @@ def backup_roundtrip(p, files):
     page.screenshot(path=f'{OUT}/backup-1-ready.png')
     with page.expect_download() as dl:
         page.click('#toastOk')
-    zpath = os.path.join(OUT, 'backup.zip')
+    if not dl.value.suggested_filename.endswith('.gallerybackup'):
+        problems.append(f'拡張子が .gallerybackup でない: {dl.value.suggested_filename}')
+    zpath = os.path.join(OUT, 'backup.gallerybackup')
     dl.value.save_as(zpath)
     page.wait_for_timeout(300)
     ctx.close()
@@ -185,10 +187,12 @@ def backup_roundtrip(p, files):
             if z.testzip() is not None or len(z.namelist()) != 7: problems.append('ZIP64 の ZIP が壊れている')
     ctx.close()
 
-    # 圧縮し直した ZIP（他のアプリで作り直した場合）と、バックアップでないファイル
-    zdef = os.path.join(OUT, 'backup-deflate.zip')
+    # 「ファイル」アプリで展開 → フォルダを「圧縮」し直した ZIP（1 段深いフォルダ・deflate・__MACOSX 付き）
+    zdef = os.path.join(OUT, 'gallery-backup-2026-12-03.zip')
     with zipfile.ZipFile(zpath) as zi, zipfile.ZipFile(zdef, 'w', zipfile.ZIP_DEFLATED) as zo:
-        for n in zi.namelist(): zo.writestr(n, zi.read(n))
+        zo.writestr('__MACOSX/gallery-backup-2026-12-03/._manifest.json', b'junk')
+        zo.writestr('gallery-backup-2026-12-03/', b'')
+        for n in zi.namelist(): zo.writestr('gallery-backup-2026-12-03/' + n, zi.read(n))
     bad = os.path.join(OUT, 'not-backup.zip')
     with open(bad, 'wb') as f: f.write(files[0]['buffer'])
     ctx, page = new_ctx(p, name)
@@ -200,7 +204,7 @@ def backup_roundtrip(p, files):
     try:
         page.wait_for_function("document.querySelectorAll('.cell').length >= 3", timeout=30000)
     except Exception:
-        problems.append('圧縮し直した ZIP を読み込めない')
+        problems.append('展開→圧縮し直した ZIP を読み込めない')
     ctx.close()
     problems += [f'コンソールエラー: {e}' for e in errors]
     return problems
