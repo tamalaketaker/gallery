@@ -31,7 +31,7 @@ Live: https://tamalaketaker.github.io/gallery/
 - Trackpad pinch and scroll on iPad / Mac are supported too
 
 ### Backup
-On iPad, **Back up** and **Restore** are in the header. On iPhone they're in the ⋯ menu (**Export backup** / **Import backup**).
+Use **Export backup** / **Import backup** in the ⋯ menu at the top right.
 
 - **Export backup** saves every photo with its tags, notes and dates into one file (`gallery-backup-YYYY-MM-DD.gallerybackup`). When it's ready, tap **Save** and choose where to keep it from the share sheet (e.g. "Save to Files" → iCloud Drive)
 - **Import backup** restores from that file — on another iPad / iPhone too. Photos already in the app aren't added twice; their tags are combined, and a note is filled in only if the photo has none

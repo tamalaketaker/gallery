@@ -123,7 +123,8 @@ def backup_roundtrip(p, files):
     page.click('#closeBtn'); page.wait_for_timeout(400)
 
     page.screenshot(path=f'{OUT}/backup-0-header.png')
-    page.click('#backupBtn')
+    page.click('#moreBtn'); page.wait_for_selector('#moreMenu:not([hidden])')
+    page.click('#exportBtn')
     page.wait_for_selector('#toastActs:not([hidden])', timeout=30000)
     page.screenshot(path=f'{OUT}/backup-1-ready.png')
     with page.expect_download() as dl:
@@ -186,7 +187,7 @@ def backup_roundtrip(p, files):
     if dec[0] != dec[1]: problems.append(f'読み込んだ写真が表示できない（{dec[1] - dec[0]}/{dec[1]}）')
 
     # 同じバックアップをもう一度（メニューから）→ 増えない
-    page.set_input_files('#restoreBtn .backupInput', zpath)
+    page.set_input_files('#moreMenu .backupInput', zpath)
     page.wait_for_timeout(2500)
     if page.locator('.cell').count() != 3: problems.append('もう一度読み込むと写真が重複した')
     page.screenshot(path=f'{OUT}/backup-4-again.png')
@@ -264,12 +265,14 @@ def check(p, name, files):
         .filter(b => b.offsetParent && b.getBoundingClientRect().height > 60).map(b => b.id)""")
     if wrapped: problems.append(f'ヘッダーのボタンが崩れている: {wrapped}')
     page.screenshot(path=f'{OUT}/{slug}-1-grid.png')
-    # iPad（幅 720px 以上）はバックアップと言語をヘッダーに直接、iPhone は ⋯ にまとめる
+    # バックアップと復元はいつも ⋯ の中。言語は iPad（幅 720px 以上）はヘッダーに直接、iPhone は ⋯ の中
     ipad = name.startswith('iPad')
-    if ipad != page.is_visible('#backupBtn') or ipad == page.is_visible('#moreBtn'):
-        problems.append('ヘッダーの出し分けが違う（iPad はボタン直接、iPhone は ⋯）')
+    if not page.is_visible('#moreBtn') or ipad != page.is_visible('#langBtn2'):
+        problems.append('ヘッダーの出し分けが違う（⋯ は常に表示、言語は iPad のみヘッダー）')
     if page.is_visible('#moreBtn'):
         page.click('#moreBtn'); page.wait_for_selector('#moreMenu:not([hidden])')
+        if not page.is_visible('#exportBtn') or ipad == page.is_visible('#langBtn'):
+            problems.append('⋯ メニューの中身が違う（バックアップは常に、言語は iPhone のみ）')
         overflow('⋯メニュー')
         mm = page.evaluate("(() => { const r = document.querySelector('#moreMenu').getBoundingClientRect(); return [r.left, r.right, innerWidth]; })()")
         if mm[0] < 0 or mm[1] > mm[2]: problems.append(f'⋯メニューが画面からはみ出している {mm}')
