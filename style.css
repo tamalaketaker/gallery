@@ -255,6 +255,16 @@ body.selecting .cell.sel::after {
 .menuopt:disabled { color: var(--graphite); cursor: default; }
 .menusep { height: 0; margin: 6px 0; border-top: var(--frame) solid var(--line); }
 #moreBtn.on { opacity: .6; }
+/* 広い画面（iPad）: バックアップと言語はヘッダーに直接。狭い画面では ⋯ にまとめる */
+#moreBtn { display: none; }
+#wideActs { display: flex; align-items: center; gap: 2px; }
+#wideActs .vsep { width: 0; height: 18px; margin: 0 10px 0 8px; border-left: var(--frame) solid var(--line); }
+.btn.lang { color: var(--graphite); font-size: 14px; }
+.btn.lang:active { color: var(--mat); }
+@media (max-width: 719px), (max-height: 500px) {
+  #moreBtn { display: inline-flex; }
+  #wideActs { display: none; }
+}
 
 /* ================= メニュー（タグ） ================= */
 #tagMenu, #vtagMenu {

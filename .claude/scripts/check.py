@@ -77,7 +77,7 @@ JA_LEFT_JS = """() => {
   for (let n; (n = walk.nextNode());) {
     const el = n.parentElement;
     if (!ja.test(n.textContent) || !el || !el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
-    if (el.closest('.tag, .vtag.on, .tagopt, #memo, .nomatch, #langBtn')) continue;
+    if (el.closest('.tag, .vtag.on, .tagopt, #memo, .nomatch, #langBtn, #langBtn2')) continue;
     out.push(n.textContent.trim().slice(0, 30));
   }
   return out;
@@ -85,9 +85,12 @@ JA_LEFT_JS = """() => {
 
 
 def switch_lang(page):
-    """⋯ メニューから言語を切り替える"""
-    page.click('#moreBtn'); page.wait_for_selector('#moreMenu:not([hidden])')
-    page.click('#langBtn')
+    """言語を切り替える（iPad はヘッダーのボタン、iPhone は ⋯ メニューから）"""
+    if page.is_visible('#langBtn2'):
+        page.click('#langBtn2')
+    else:
+        page.click('#moreBtn'); page.wait_for_selector('#moreMenu:not([hidden])')
+        page.click('#langBtn')
 
 
 def new_ctx(p, name):
@@ -119,9 +122,8 @@ def backup_roundtrip(p, files):
     page.click('#vtagMenu .tagact[data-act="new"]'); page.wait_for_timeout(400)
     page.click('#closeBtn'); page.wait_for_timeout(400)
 
-    page.click('#moreBtn'); page.wait_for_selector('#moreMenu:not([hidden])')
-    page.screenshot(path=f'{OUT}/backup-0-menu.png')
-    page.click('#exportBtn')
+    page.screenshot(path=f'{OUT}/backup-0-header.png')
+    page.click('#backupBtn')
     page.wait_for_selector('#toastActs:not([hidden])', timeout=30000)
     page.screenshot(path=f'{OUT}/backup-1-ready.png')
     with page.expect_download() as dl:
@@ -166,8 +168,7 @@ def backup_roundtrip(p, files):
     if not page.is_visible('#tagcloud'): problems.append('読み込み後にタグクラウドが出ない')
 
     # 同じバックアップをもう一度（メニューから）→ 増えない
-    page.click('#moreBtn'); page.wait_for_selector('#moreMenu:not([hidden])')
-    page.set_input_files('#moreMenu .backupInput', zpath)
+    page.set_input_files('#restoreBtn .backupInput', zpath)
     page.wait_for_timeout(2500)
     if page.locator('.cell').count() != 3: problems.append('もう一度読み込むと写真が重複した')
     page.screenshot(path=f'{OUT}/backup-4-again.png')
@@ -245,12 +246,17 @@ def check(p, name, files):
         .filter(b => b.offsetParent && b.getBoundingClientRect().height > 60).map(b => b.id)""")
     if wrapped: problems.append(f'ヘッダーのボタンが崩れている: {wrapped}')
     page.screenshot(path=f'{OUT}/{slug}-1-grid.png')
-    page.click('#moreBtn'); page.wait_for_selector('#moreMenu:not([hidden])')
-    overflow('⋯メニュー')
-    mm = page.evaluate("(() => { const r = document.querySelector('#moreMenu').getBoundingClientRect(); return [r.left, r.right, innerWidth]; })()")
-    if mm[0] < 0 or mm[1] > mm[2]: problems.append(f'⋯メニューが画面からはみ出している {mm}')
-    page.screenshot(path=f'{OUT}/{slug}-1-menu.png')
-    page.click('#moreBtn'); page.wait_for_timeout(200)
+    # iPad（幅 720px 以上）はバックアップと言語をヘッダーに直接、iPhone は ⋯ にまとめる
+    ipad = name.startswith('iPad')
+    if ipad != page.is_visible('#backupBtn') or ipad == page.is_visible('#moreBtn'):
+        problems.append('ヘッダーの出し分けが違う（iPad はボタン直接、iPhone は ⋯）')
+    if page.is_visible('#moreBtn'):
+        page.click('#moreBtn'); page.wait_for_selector('#moreMenu:not([hidden])')
+        overflow('⋯メニュー')
+        mm = page.evaluate("(() => { const r = document.querySelector('#moreMenu').getBoundingClientRect(); return [r.left, r.right, innerWidth]; })()")
+        if mm[0] < 0 or mm[1] > mm[2]: problems.append(f'⋯メニューが画面からはみ出している {mm}')
+        page.screenshot(path=f'{OUT}/{slug}-1-menu.png')
+        page.click('#moreBtn'); page.wait_for_timeout(200)
 
     page.locator('.cell').first.tap()
     page.wait_for_selector('#viewer:not([hidden])')
