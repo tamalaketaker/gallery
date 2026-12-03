@@ -1456,7 +1456,7 @@
     ed.setUint16(8, need64 ? 0xFFFF : entries.length, true); ed.setUint16(10, need64 ? 0xFFFF : entries.length, true);
     ed.setUint32(12, need64 ? ZMAX32 : cdSize, true); ed.setUint32(16, need64 ? ZMAX32 : cdStart, true);
     tail.push(ed);
-    return new Blob([...parts, ...central, ...tail], { type: 'application/zip' });
+    return new Blob([...parts, ...central, ...tail], { type: 'application/octet-stream' });
   }
 
   // ZIP の目次を読む（ファイル全体は読み込まない）。{ name: Blob を返す関数 } の Map を返す
@@ -1559,7 +1559,8 @@
       entries.forEach((e, i) => { if (e.name.startsWith('photos/')) per.set(i + 1, ++k); });
       const zip = await makeZip(entries, (n) => { if (per.has(n)) { done = per.get(n); tick(); } }, force64);
       const stamp = new Date();
-      const fname = `gallery-backup-${stamp.getFullYear()}-${String(stamp.getMonth() + 1).padStart(2, '0')}-${String(stamp.getDate()).padStart(2, '0')}.zip`;
+      // 拡張子は .gallerybackup（中身は ZIP）。.zip だと「ファイル」アプリでタップしただけで展開されてしまうため
+      const fname = `gallery-backup-${stamp.getFullYear()}-${String(stamp.getMonth() + 1).padStart(2, '0')}-${String(stamp.getDate()).padStart(2, '0')}.gallerybackup`;
       return { zip, fname, count: photos.length };
     } catch (err) {
       console.warn('export failed', err);
@@ -1573,7 +1574,7 @@
 
   // 保存: 共有シート（iPad / iPhone。「"ファイル"に保存」で iCloud Drive などを選べる）か、ダウンロード
   async function saveFile(blob, name) {
-    const file = new File([blob], name, { type: 'application/zip' });
+    const file = new File([blob], name, { type: 'application/octet-stream' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); return true; } catch (err) {
         if (err && err.name === 'AbortError') return false;
@@ -1612,9 +1613,18 @@
     try {
       let zip, manifest;
       try {
-        zip = await readZip(file);
-        const mf = zip.get('manifest.json');
-        manifest = mf && JSON.parse(await (await mf('application/json')).text());
+        const raw = await readZip(file);
+        // 「ファイル」アプリで展開→圧縮し直すと、中身が 1 段深いフォルダに入る。
+        // manifest.json のあるフォルダを基準に読む（__MACOSX などの付属物は無視）
+        const mfName = [...raw.keys()]
+          .filter((k) => /(^|\/)manifest\.json$/.test(k) && !/(^|\/)__MACOSX\//.test(k))
+          .sort((a, b) => a.length - b.length)[0];
+        if (mfName) {
+          const base = mfName.slice(0, -'manifest.json'.length);
+          zip = new Map();
+          for (const [k, v] of raw) if (k.startsWith(base)) zip.set(k.slice(base.length), v);
+          manifest = JSON.parse(await (await zip.get('manifest.json')('application/json')).text());
+        }
       } catch (err) { console.warn('read backup failed', err); }
       if (!manifest || manifest.app !== 'Gallery' || !Array.isArray(manifest.photos)) {
         showToast(T('notBackup')); hideToast(3200);

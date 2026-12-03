@@ -31,10 +31,11 @@ Live: https://tamalaketaker.github.io/gallery/
 - Trackpad pinch and scroll on iPad / Mac are supported too
 
 ### Backup (⋯ menu)
-- **Export backup** saves every photo with its tags, notes and dates into one ZIP file. When it's ready, tap **Save** and choose where to keep it from the share sheet (e.g. "Save to Files" → iCloud Drive)
+- **Export backup** saves every photo with its tags, notes and dates into one file (`gallery-backup-YYYY-MM-DD.gallerybackup`). When it's ready, tap **Save** and choose where to keep it from the share sheet (e.g. "Save to Files" → iCloud Drive)
 - **Import backup** restores from that file — on another iPad / iPhone too. Photos already in the app aren't added twice; their tags are combined, and a note is filled in only if the photo has none
 - Also available as **Import backup** on the empty screen
-- The ZIP is uncompressed: `manifest.json` (tags, notes, dates) + `photos/` (original files, Exif intact) + `thumbs/`. You can open the photos in other apps as normal image files
+- The file is an uncompressed ZIP: `manifest.json` (tags, notes, dates) + `photos/` (original files, Exif intact) + `thumbs/`. It uses its own extension so that tapping it in the Files app doesn't unzip it. To look inside, rename it to `.zip`
+- If a backup does get unzipped, long-press the folder in the Files app → **Compress**, then import the resulting `.zip`. Backups saved as `.zip` by earlier versions can be imported as they are
 
 ### Other
 - Switch between **English / Japanese** from the ⋯ menu (English by default; your choice is remembered on the device; tag names are not translated)
