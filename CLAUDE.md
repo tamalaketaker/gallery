@@ -38,7 +38,7 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
 | IndexedDB `gallery`（version 1） `meta` | `{ id, sig, added, date, tags, memo }` 一覧表示用。`memo` は写真ごとのメモ（無ければ空扱い）。`date` は撮影日時（Exif → ファイル日付 → 取り込み日時） |
 | IndexedDB `thumbs` | `{ id, blob }` サムネイル（短辺 400px の JPEG） |
 | IndexedDB `photos` | `{ id, blob, name }` 元画像 |
-| localStorage | `order`（並び順）、`cellSize`（表示サイズ）、`tagList`（タグの一覧。初めて使うときは空）、`lang`（表示言語 `en` / `ja`）、`blobCheck`（壊れた写真の確認・修復が済んだら `1`） |
+| localStorage | `order`（並び順）、`cellSize`（表示サイズ）、`tagList`（タグの一覧。初めて使うときは空）、`lang`（表示言語 `en` / `ja`）、`blobCheck`（壊れた写真の確認・修復が済んだら `1`）、`repairTry`（修復を試した回数） |
 
 - **IndexedDB のバージョンやストア構成を変えない。** 利用者の端末にはすでに写真が保存されている。version を上げると、キャッシュに残った古い版のアプリがデータベースを開けなくなる。新しい項目は既存レコードへのフィールド追加か localStorage で対応する。
 - 既存データが無い・古い場合でも動くようにする（例: `date` が無い写真は起動時に補完、`tags` が無ければ空扱い）。
@@ -60,7 +60,11 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
 - 文字列を `innerHTML` に入れるときは必ずエスケープする（Exif やタグ名はユーザー由来の文字列）。
 - **選んだファイルの一部（`file.slice()`）をそのまま IndexedDB に保存しない。** Safari はファイル全体を保存してしまい（`blob.size` は一部の大きさのまま）、画像として読めなくなる。
   - 実例: バックアップから読み込んだ写真が、リロード後に真っ黒になった。`new Blob([await part.arrayBuffer()], { type })` でコピーしてから保存する。
-  - 壊れた写真（中身が ZIP 全体）は起動時に一度だけ検出し、中に丸ごと入っているバックアップから自動で修復する（`repairBrokenPhotos`、済んだら localStorage `blobCheck`）。
+  - 壊れた写真（中身が ZIP 全体）は起動時に検出し、中に丸ごと入っているバックアップから自動で修復する（`repairBrokenPhotos`、済んだら localStorage `blobCheck`）。
+    バックアップ全体を一度にメモリへ読むと Safari の保存領域のプロセスが落ちるので、ストリームで 1 枚ずつ取り出す。修復は 1 回だけ試し（`repairTry`）、失敗したら繰り返さず「削除して読み込み直す」よう案内する。
+- **IndexedDB の接続は Safari に切られることがある**（以後 `transaction()` が `InvalidStateError`）。トランザクションは必ず `tx()` で始める（切れていたら開き直して 1 回やり直す）。
+  - 実例: 接続が切れたまま、写真を削除できなくなった。
+- 大きな Blob を `arrayBuffer()` で丸ごと読まない。写真 1 枚分ずつ扱う。
 - **画面の初期設定は英語**（端末の言語に関係なく。切り替えた言語は localStorage `lang` に記憶）。**画面の文言は英語・日本語の両方を用意する。** `app.js` 冒頭の `STR.ja` / `STR.en` に追加し、`T('key')` で使う。HTML の固定文言は `data-i18n` / `data-i18n-aria` を付ける。タグ名とメモ（ユーザーが書いたもの）は翻訳しない。
   - 英語は日本語より長くなりやすい。幅 320px でヘッダーのタイトルとボタンが重ならないか確認する。
 - ヘッダー: 幅 720px 以上（iPad）はバックアップ・復元・言語をボタンで直接置き、それ未満と横向きの iPhone（高さ 500px 以下）は ⋯ メニューにまとめる。720px は日本語表示で重ならない最小幅（実測 704px）に余裕を足した値。ヘッダーにボタンを足したら測り直す。

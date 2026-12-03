@@ -226,32 +226,47 @@
         d.createObjectStore('thumbs', { keyPath: 'id' });
         d.createObjectStore('photos', { keyPath: 'id' });
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const d = req.result;
+        // Safari が接続を切ることがある（裏のプロセスの再起動など）。切れたら次に開き直す
+        d.onclose = () => { dbp = null; };
+        d.onversionchange = () => { d.close(); dbp = null; };
+        resolve(d);
+      };
+      req.onerror = () => { dbp = null; reject(req.error); };
     });
+  }
+  // トランザクションを始める。接続が切れていたら（InvalidStateError）開き直して 1 回だけやり直す
+  async function tx(stores, mode = 'readonly') {
+    for (let i = 0; ; i++) {
+      const d = await db();
+      try {
+        return d.transaction(stores, mode);
+      } catch (err) {
+        if (i || !err || err.name !== 'InvalidStateError') throw err;
+        try { d.close(); } catch {}
+        dbp = null;
+      }
+    }
   }
   const reqP = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const txDone = (t) => new Promise((res, rej) => { t.oncomplete = () => res(); t.onerror = t.onabort = () => rej(t.error); });
 
   async function getAllMeta() {
-    const d = await db();
-    return reqP(d.transaction('meta').objectStore('meta').getAll());
+    return reqP((await tx('meta')).objectStore('meta').getAll());
   }
   async function putMeta(rec) {
-    const d = await db();
-    const t = d.transaction('meta', 'readwrite');
+    const t = await tx('meta', 'readwrite');
     t.objectStore('meta').put(rec);
     await txDone(t);
   }
   async function getBlob(store, id) {
-    const d = await db();
-    const rec = await reqP(d.transaction(store).objectStore(store).get(id));
+    const rec = await reqP((await tx(store)).objectStore(store).get(id));
     return rec && rec.blob;
   }
   // extra: バックアップからの読み込み時に引き継ぐ項目 { name, added, tags, memo }
   async function addPhoto(file, thumb, sig, date, extra = {}) {
-    const d = await db();
-    const t = d.transaction(['meta', 'thumbs', 'photos'], 'readwrite');
+    const t = await tx(['meta', 'thumbs', 'photos'], 'readwrite');
     const rec = { sig, added: extra.added || Date.now(), date };
     if (extra.tags && extra.tags.length) rec.tags = extra.tags;
     if (extra.memo) rec.memo = extra.memo;
@@ -262,9 +277,8 @@
     return rec;
   }
   async function deletePhotos(idList) {
-    const d = await db();
     const delIn = async (stores) => {
-      const t = d.transaction(stores, 'readwrite');
+      const t = await tx(stores, 'readwrite');
       for (const id of idList) for (const st of stores) t.objectStore(st).delete(id);
       await txDone(t);
     };
@@ -884,8 +898,7 @@
     const it = items[index];
     if (!it) return;
     const tok = ++infoToken;
-    const d = await db();
-    const rec = await reqP(d.transaction('photos').objectStore('photos').get(it.id)).catch(() => null);
+    const rec = await reqP((await tx('photos')).objectStore('photos').get(it.id)).catch(() => null);
     if (tok !== infoToken || !rec) return;
     const blob = rec.blob;
     const [x, size] = await Promise.all([readExif(blob), imageSize(blob)]);
@@ -1560,7 +1573,6 @@
     backupBusy = true;
     try {
       const list = all.slice().sort((a, b) => a.date - b.date || a.id - b.id);
-      const d = await db();
       const entries = [];
       const photos = [];
       let done = 0;
@@ -1571,7 +1583,7 @@
       for (let i = 0; i < list.length; i++) {
         const id = list[i].id;
         const m = metaById.get(id) || {};
-        const t = d.transaction(['photos', 'thumbs']);
+        const t = await tx(['photos', 'thumbs']);
         const [p, th] = await Promise.all([reqP(t.objectStore('photos').get(id)), reqP(t.objectStore('thumbs').get(id))]);
         if (!p || !p.blob) continue;
         const no = String(i + 1).padStart(pad, '0');
@@ -1670,8 +1682,7 @@
 
   // 写真・サムネイルのデータだけを入れ替える（タグ・メモ・日付はそのまま）
   async function replaceBlobs(id, blob, thumb, name) {
-    const d = await db();
-    const t = d.transaction(['thumbs', 'photos'], 'readwrite');
+    const t = await tx(['thumbs', 'photos'], 'readwrite');
     t.objectStore('thumbs').put({ id, blob: thumb });
     t.objectStore('photos').put({ id, blob, name: name || '' });
     await txDone(t);
@@ -1689,12 +1700,60 @@
   };
   const isBroken = async (id) => isZipHead(await getBlob('thumbs', id).catch(() => null)) || isZipHead(await getBlob('photos', id).catch(() => null));
 
-  // 起動時に一度だけ: 壊れた写真を、写真の中に丸ごと入っているバックアップから直す
+  // ZIP を先頭から順に読む（ストリーム）。このアプリが書いた無圧縮の ZIP 用。
+  // 1 項目ずつ { name, data } を渡すので、メモリに載るのは写真 1 枚分だけ
+  async function streamZipEntries(stream, onEntry) {
+    const rd = stream.getReader();
+    const chunks = [];
+    let have = 0, ended = false;
+    const fill = async (n) => {
+      while (have < n && !ended) {
+        const { done, value } = await rd.read();
+        if (done) ended = true; else { chunks.push(value); have += value.length; }
+      }
+      return have >= n;
+    };
+    const take = (n) => {
+      const out = new Uint8Array(n);
+      let o = 0;
+      while (o < n) {
+        const c = chunks[0], k = Math.min(c.length, n - o);
+        out.set(c.subarray(0, k), o); o += k;
+        if (k === c.length) chunks.shift(); else chunks[0] = c.subarray(k);
+      }
+      have -= n;
+      return out;
+    };
+    const dec = new TextDecoder();
+    try {
+      for (;;) {
+        if (!(await fill(30))) return;
+        const h = new DataView(take(30).buffer);
+        if (h.getUint32(0, true) !== 0x04034b50) return; // 目次（central directory）に着いたら終わり
+        const flags = h.getUint16(6, true), method = h.getUint16(8, true);
+        const size = h.getUint32(18, true), nl = h.getUint16(26, true), xl = h.getUint16(28, true);
+        if ((flags & 8) || method !== 0) throw new Error('unsupported zip for streaming');
+        if (!(await fill(nl + xl))) return;
+        const name = dec.decode(take(nl + xl).subarray(0, nl));
+        if (!(await fill(size))) return;
+        if ((await onEntry(name, take(size))) === false) return;
+      }
+    } finally {
+      rd.cancel().catch(() => {});
+    }
+  }
+
+  // 起動時: 壊れた写真を、写真の中に丸ごと入っているバックアップから直す。
+  // 大きなバックアップを一度にメモリへ読まないよう、ストリームで 1 枚ずつ取り出す。
+  // 途中で止まった（Safari が落ちた等）ときは繰り返さず、削除して読み込み直すよう案内する。
   async function repairBrokenPhotos() {
     if (localStorage.getItem('blobCheck') === '1') return;
     const broken = [];
     for (const id of metaById.keys()) if (await isBroken(id)) broken.push(id);
-    if (!broken.length) { localStorage.setItem('blobCheck', '1'); return; }
+    if (!broken.length) { localStorage.setItem('blobCheck', '1'); localStorage.removeItem('repairTry'); return; }
+    const tries = +(localStorage.getItem('repairTry') || 0);
+    if (tries >= 1) { showToast(T('repairLeft', broken.length)); hideToast(10000); return; }
+    localStorage.setItem('repairTry', String(tries + 1));
     backupBusy = true;
     const left = new Set(broken);
     let fixed = 0;
@@ -1705,30 +1764,55 @@
         const id = left.values().next().value;
         left.delete(id);
         try {
-          // 保存されているのはバックアップ全体。Blob の size は写真 1 枚分のままなので、実際の中身で開き直す
-          let whole = new Blob([await (await getBlob('photos', id)).arrayBuffer()]);
-          if (!(await isZipHead(whole))) whole = new Blob([await (await getBlob('thumbs', id)).arrayBuffer()]);
-          const { zip, manifest } = await openBackup(whole);
-          whole = null;
-          if (!manifest) continue;
-          const bySig = new Map(manifest.photos.map((r) => [r.sig, r]));
-          // 同じバックアップから戻した写真はまとめて直す
-          for (const x of [id, ...left]) {
-            const r = bySig.get((metaById.get(x) || {}).sig);
-            if (!r) continue;
-            const { blob, thumb } = await photoFromBackup(zip, r);
-            await replaceBlobs(x, blob, thumb, r.name);
+          let src = await getBlob('thumbs', id);
+          if (!(await isZipHead(src))) src = await getBlob('photos', id);
+          let wanted = null;      // ZIP 内のファイル名 → { id, r, kind }
+          let pending = new Map(); // id → { blob, r }（写真を取り出し、サムネイル待ち）
+          const finish = async (x, r, blob, thumb) => {
+            await replaceBlobs(x, blob, thumb || (await makeThumb(blob)), r.name);
             left.delete(x);
             fixed++; tick();
-          }
+          };
+          await streamZipEntries(src.stream(), async (name, data) => {
+            if (!wanted) {
+              // 先頭は manifest.json（このアプリの書き出し順）
+              if (name !== 'manifest.json') throw new Error('no manifest');
+              const man = JSON.parse(new TextDecoder().decode(data));
+              const bySig = new Map((man.photos || []).map((r) => [r.sig, r]));
+              wanted = new Map();
+              for (const x of [id, ...left]) {
+                const r = bySig.get((metaById.get(x) || {}).sig);
+                if (!r) continue;
+                wanted.set(r.file, { id: x, r, kind: 'photo' });
+                if (r.thumb) wanted.set(r.thumb, { id: x, r, kind: 'thumb' });
+              }
+              return wanted.size > 0;
+            }
+            const w = wanted.get(name);
+            if (!w) return true;
+            if (w.kind === 'photo') {
+              const blob = new Blob([data], { type: w.r.type || MIME[extOf(w.r.file)] || '' });
+              if (w.r.thumb) pending.set(w.id, { blob, r: w.r }); else await finish(w.id, w.r, blob, null);
+            } else if (pending.has(w.id)) {
+              const { blob } = pending.get(w.id);
+              pending.delete(w.id);
+              await finish(w.id, w.r, blob, new Blob([data], { type: 'image/jpeg' }));
+            }
+            return true;
+          });
+          for (const [x, { blob, r }] of pending) await finish(x, r, blob, null); // サムネイルが無かった分
+          pending = null;
         } catch (err) { console.warn('repair failed', id, err); }
       }
     } finally {
       backupBusy = false;
     }
     const failedN = broken.length - fixed;
-    if (failedN) { showToast(T('repairLeft', failedN)); hideToast(8000); }
-    else { showToast(T('repaired', fixed), 1); hideToast(3000); localStorage.setItem('blobCheck', '1'); }
+    if (failedN) { showToast(T('repairLeft', failedN)); hideToast(10000); }
+    else {
+      showToast(T('repaired', fixed), 1); hideToast(3000);
+      localStorage.setItem('blobCheck', '1'); localStorage.removeItem('repairTry');
+    }
   }
 
   async function importBackup(file) {
