@@ -39,7 +39,7 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
 | IndexedDB `photos` | `{ id, blob, name }` 元画像 |
 | localStorage | `order`（並び順）、`cellSize`（表示サイズ）、`tagList`（タグの一覧。初めて使うときは空）、`lang`（表示言語 `en` / `ja`） |
 
-- **IndexedDB のバージョンやストア構成を変えない。** `simple` ブランチ版と同じ公開 URL（同じ保存領域）を共有するため、version を上げると古い版が開けなくなる。新しい項目は既存レコードへのフィールド追加か localStorage で対応する。
+- **IndexedDB のバージョンやストア構成を変えない。** 利用者の端末にはすでに写真が保存されている。version を上げると、キャッシュに残った古い版のアプリがデータベースを開けなくなる。新しい項目は既存レコードへのフィールド追加か localStorage で対応する。
 - 既存データが無い・古い場合でも動くようにする（例: `date` が無い写真は起動時に補完、`tags` が無ければ空扱い）。
 - 削除系の処理（`deletePhotos`、タグ削除など）を変更するときは特に慎重に。ユーザーの写真が消える。
 
@@ -70,9 +70,10 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
 
 ## 作業の流れ
 
-- 作業ブランチ（現在は `complex`。`simple` は旧版を残したブランチ）で変更してコミット・push する。`main` には直接 push しない。
+- 作業ブランチは `dev`。ここで変更してコミット・push する。`main` には直接 push しない。
+- ブランチ名にバージョン番号は付けない。バージョンは公開した時点の `main` に Git のタグ（`v1.0` など）や GitHub の Releases で付ける。
 - 公開は `main` へのプルリクエストをユーザーがマージして行う。マージ後、GitHub Pages が自動で再公開する（Actions の「pages build and deployment」）。
-  - マージ用ページ: `https://github.com/tamalaketaker/gallery/compare/main...<ブランチ名>`
+  - マージ用ページ: `https://github.com/tamalaketaker/gallery/compare/main...dev`
 - 機能を変えたら `README.md`（英語・GitHub で最初に表示される）と `README.ja.md`（日本語）の両方を更新する。
 
 ## 動作確認
