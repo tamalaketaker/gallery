@@ -38,7 +38,7 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
 | IndexedDB `gallery`（version 1） `meta` | `{ id, sig, added, date, tags, memo }` 一覧表示用。`memo` は写真ごとのメモ（無ければ空扱い）。`date` は撮影日時（Exif → ファイル日付 → 取り込み日時） |
 | IndexedDB `thumbs` | `{ id, blob }` サムネイル（短辺 400px の JPEG） |
 | IndexedDB `photos` | `{ id, blob, name }` 元画像 |
-| localStorage | `order`（並び順）、`cellSize`（表示サイズ）、`tagList`（タグの一覧。初めて使うときは空）、`lang`（表示言語 `en` / `ja`） |
+| localStorage | `order`（並び順）、`cellSize`（表示サイズ）、`tagList`（タグの一覧。初めて使うときは空）、`lang`（表示言語 `en` / `ja`）、`blobCheck`（壊れた写真の確認・修復が済んだら `1`） |
 
 - **IndexedDB のバージョンやストア構成を変えない。** 利用者の端末にはすでに写真が保存されている。version を上げると、キャッシュに残った古い版のアプリがデータベースを開けなくなる。新しい項目は既存レコードへのフィールド追加か localStorage で対応する。
 - 既存データが無い・古い場合でも動くようにする（例: `date` が無い写真は起動時に補完、`tags` が無ければ空扱い）。
@@ -58,6 +58,9 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
   - 全画面表示では `touchmove` を `preventDefault` してページ全体の拡大を止める。ボタンや情報パネル（スクロールさせたい要素）は除外する。
 - iPhone 縦（幅 600px 以下）でヘッダーが崩れないこと。ボタンの文字は改行させない（`white-space: nowrap`）。幅 320px（iPhone SE）でも確認する。
 - 文字列を `innerHTML` に入れるときは必ずエスケープする（Exif やタグ名はユーザー由来の文字列）。
+- **選んだファイルの一部（`file.slice()`）をそのまま IndexedDB に保存しない。** Safari はファイル全体を保存してしまい（`blob.size` は一部の大きさのまま）、画像として読めなくなる。
+  - 実例: バックアップから読み込んだ写真が、リロード後に真っ黒になった。`new Blob([await part.arrayBuffer()], { type })` でコピーしてから保存する。
+  - 壊れた写真（中身が ZIP 全体）は起動時に一度だけ検出し、中に丸ごと入っているバックアップから自動で修復する（`repairBrokenPhotos`、済んだら localStorage `blobCheck`）。
 - **画面の初期設定は英語**（端末の言語に関係なく。切り替えた言語は localStorage `lang` に記憶）。**画面の文言は英語・日本語の両方を用意する。** `app.js` 冒頭の `STR.ja` / `STR.en` に追加し、`T('key')` で使う。HTML の固定文言は `data-i18n` / `data-i18n-aria` を付ける。タグ名とメモ（ユーザーが書いたもの）は翻訳しない。
   - 英語は日本語より長くなりやすい。幅 320px でヘッダーのタイトルとボタンが重ならないか確認する。
 - ヘッダー: 幅 720px 以上（iPad）はバックアップ・復元・言語をボタンで直接置き、それ未満と横向きの iPhone（高さ 500px 以下）は ⋯ メニューにまとめる。720px は日本語表示で重ならない最小幅（実測 704px）に余裕を足した値。ヘッダーにボタンを足したら測り直す。

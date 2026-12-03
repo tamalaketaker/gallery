@@ -167,6 +167,24 @@ def backup_roundtrip(p, files):
     if ['鳥'] not in got['tags'] or got['tagList'] != ['鳥']: problems.append('読み込み後にタグが無い')
     if not page.is_visible('#tagcloud'): problems.append('読み込み後にタグクラウドが出ない')
 
+    # 再読み込みしても写真が表示できる（Safari は選んだファイルの一部を保存するとファイル全体を保存してしまう。
+    # 以前これで、読み込んだ写真が真っ黒になった）
+    page.reload(); page.wait_for_load_state('networkidle'); page.wait_for_timeout(1200)
+    dec = page.evaluate("""async () => {
+      const d = await new Promise(r => { const q = indexedDB.open('gallery'); q.onsuccess = () => r(q.result); });
+      let ok = 0, n = 0;
+      for (const st of ['photos', 'thumbs']) {
+        const all = await new Promise(r => { const q = d.transaction(st).objectStore(st).getAll(); q.onsuccess = () => r(q.result); });
+        for (const x of all) {
+          n++;
+          const real = (await x.blob.arrayBuffer()).byteLength;
+          try { const u = URL.createObjectURL(x.blob); const im = new Image(); im.src = u; await im.decode(); URL.revokeObjectURL(u); if (real === x.blob.size) ok++; } catch {}
+        }
+      }
+      return [ok, n];
+    }""")
+    if dec[0] != dec[1]: problems.append(f'読み込んだ写真が表示できない（{dec[1] - dec[0]}/{dec[1]}）')
+
     # 同じバックアップをもう一度（メニューから）→ 増えない
     page.set_input_files('#restoreBtn .backupInput', zpath)
     page.wait_for_timeout(2500)

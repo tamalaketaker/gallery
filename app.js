@@ -94,6 +94,9 @@
       imported: (n) => `✓ ${n}枚 読み込みました`,
       merged: (n) => `（登録済みの ${n}枚はタグとメモを統合）`,
       notBackup: 'Gallery のバックアップファイルではありません',
+      repairing: (d, n) => `写真を修復中… ${d} / ${n}`,
+      repaired: (n) => `✓ ${n}枚の写真を修復しました`,
+      repairLeft: (n) => `${n}枚は修復できませんでした。削除してから、バックアップをもう一度読み込んでください`,
     },
     en: {
       stored: 'Saved on this device',
@@ -175,6 +178,9 @@
       imported: (n) => `✓ Imported ${n} ${n === 1 ? 'photo' : 'photos'}`,
       merged: (n) => ` (${n} already here — tags and notes merged)`,
       notBackup: "This file isn't a Gallery backup",
+      repairing: (d, n) => `Repairing photos… ${d} / ${n}`,
+      repaired: (n) => `✓ Repaired ${n} ${n === 1 ? 'photo' : 'photos'}`,
+      repairLeft: (n) => `${n} ${n === 1 ? 'photo' : 'photos'} couldn't be repaired. Delete ${n === 1 ? 'it' : 'them'}, then import the backup again`,
     },
   };
   let lang = localStorage.getItem('lang');
@@ -1511,11 +1517,14 @@
         if (lh.getUint32(0, true) !== 0x04034b50) throw new Error('bad entry');
         const start = local + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
         const raw = file.slice(start, start + csize);
-        if (method === 0) return raw.slice(0, raw.size, type);
+        // 中身を必ずコピーして新しい Blob にする。
+        // Safari は「選んだファイルの一部（slice）」を IndexedDB に入れると、ファイル全体を保存してしまう
+        // （v1.x の初期の読み込みで写真が真っ黒になった原因）
+        if (method === 0) return new Blob([await raw.arrayBuffer()], { type });
         if (method === 8 && 'DecompressionStream' in window) {
           // 他のアプリで圧縮し直された ZIP にも対応
           const b = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
-          return b.slice(0, b.size, type);
+          return new Blob([await b.arrayBuffer()], { type });
         }
         throw new Error('unsupported zip method');
       });
@@ -1613,27 +1622,107 @@
   });
   $('#toastCancel').addEventListener('click', () => { endSave(); toast.hidden = true; });
 
+  // バックアップを開く: { zip, manifest }（バックアップでなければ manifest は null）
+  async function openBackup(file) {
+    let zip = null, manifest = null;
+    try {
+      const raw = await readZip(file);
+      // 「ファイル」アプリで展開→圧縮し直すと、中身が 1 段深いフォルダに入る。
+      // manifest.json のあるフォルダを基準に読む（__MACOSX などの付属物は無視）
+      const mfName = [...raw.keys()]
+        .filter((k) => /(^|\/)manifest\.json$/.test(k) && !/(^|\/)__MACOSX\//.test(k))
+        .sort((a, b) => a.length - b.length)[0];
+      if (mfName) {
+        const base = mfName.slice(0, -'manifest.json'.length);
+        zip = new Map();
+        for (const [k, v] of raw) if (k.startsWith(base)) zip.set(k.slice(base.length), v);
+        manifest = JSON.parse(await (await zip.get('manifest.json')('application/json')).text());
+      }
+    } catch (err) { console.warn('read backup failed', err); }
+    if (!manifest || manifest.app !== 'Gallery' || !Array.isArray(manifest.photos)) manifest = null;
+    return { zip, manifest };
+  }
+
+  // バックアップの 1 枚分の写真とサムネイルを取り出す
+  async function photoFromBackup(zip, r) {
+    const getP = zip.get(r.file);
+    if (!getP) throw new Error('missing ' + r.file);
+    const blob = await getP(r.type || MIME[extOf(r.file)] || '');
+    const getT = r.thumb && zip.get(r.thumb);
+    const thumb = getT ? await getT('image/jpeg') : await makeThumb(blob);
+    return { blob, thumb };
+  }
+
+  // 写真・サムネイルのデータだけを入れ替える（タグ・メモ・日付はそのまま）
+  async function replaceBlobs(id, blob, thumb, name) {
+    const d = await db();
+    const t = d.transaction(['thumbs', 'photos'], 'readwrite');
+    t.objectStore('thumbs').put({ id, blob: thumb });
+    t.objectStore('photos').put({ id, blob, name: name || '' });
+    await txDone(t);
+    const cell = cells.get(id);
+    if (cell) { unloadThumb(id, cell); loadThumb(id, cell); }
+  }
+
+  // 壊れた写真か: 中身がバックアップファイル（ZIP）全体になっている
+  const isZipHead = async (blob) => {
+    if (!blob) return false;
+    try {
+      const h = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+      return h[0] === 0x50 && h[1] === 0x4B && h[2] === 3 && h[3] === 4;
+    } catch { return false; }
+  };
+  const isBroken = async (id) => isZipHead(await getBlob('thumbs', id).catch(() => null)) || isZipHead(await getBlob('photos', id).catch(() => null));
+
+  // 起動時に一度だけ: 壊れた写真を、写真の中に丸ごと入っているバックアップから直す
+  async function repairBrokenPhotos() {
+    if (localStorage.getItem('blobCheck') === '1') return;
+    const broken = [];
+    for (const id of metaById.keys()) if (await isBroken(id)) broken.push(id);
+    if (!broken.length) { localStorage.setItem('blobCheck', '1'); return; }
+    backupBusy = true;
+    const left = new Set(broken);
+    let fixed = 0;
+    const tick = () => showToast(T('repairing', fixed, broken.length), fixed / broken.length);
+    tick();
+    try {
+      while (left.size) {
+        const id = left.values().next().value;
+        left.delete(id);
+        try {
+          // 保存されているのはバックアップ全体。Blob の size は写真 1 枚分のままなので、実際の中身で開き直す
+          let whole = new Blob([await (await getBlob('photos', id)).arrayBuffer()]);
+          if (!(await isZipHead(whole))) whole = new Blob([await (await getBlob('thumbs', id)).arrayBuffer()]);
+          const { zip, manifest } = await openBackup(whole);
+          whole = null;
+          if (!manifest) continue;
+          const bySig = new Map(manifest.photos.map((r) => [r.sig, r]));
+          // 同じバックアップから戻した写真はまとめて直す
+          for (const x of [id, ...left]) {
+            const r = bySig.get((metaById.get(x) || {}).sig);
+            if (!r) continue;
+            const { blob, thumb } = await photoFromBackup(zip, r);
+            await replaceBlobs(x, blob, thumb, r.name);
+            left.delete(x);
+            fixed++; tick();
+          }
+        } catch (err) { console.warn('repair failed', id, err); }
+      }
+    } finally {
+      backupBusy = false;
+    }
+    const failedN = broken.length - fixed;
+    if (failedN) { showToast(T('repairLeft', failedN)); hideToast(8000); }
+    else { showToast(T('repaired', fixed), 1); hideToast(3000); localStorage.setItem('blobCheck', '1'); }
+  }
+
   async function importBackup(file) {
     if (backupBusy) return;
     backupBusy = true;
     let added = 0, merged = 0, failed = 0;
     try {
-      let zip, manifest;
-      try {
-        const raw = await readZip(file);
-        // 「ファイル」アプリで展開→圧縮し直すと、中身が 1 段深いフォルダに入る。
-        // manifest.json のあるフォルダを基準に読む（__MACOSX などの付属物は無視）
-        const mfName = [...raw.keys()]
-          .filter((k) => /(^|\/)manifest\.json$/.test(k) && !/(^|\/)__MACOSX\//.test(k))
-          .sort((a, b) => a.length - b.length)[0];
-        if (mfName) {
-          const base = mfName.slice(0, -'manifest.json'.length);
-          zip = new Map();
-          for (const [k, v] of raw) if (k.startsWith(base)) zip.set(k.slice(base.length), v);
-          manifest = JSON.parse(await (await zip.get('manifest.json')('application/json')).text());
-        }
-      } catch (err) { console.warn('read backup failed', err); }
-      if (!manifest || manifest.app !== 'Gallery' || !Array.isArray(manifest.photos)) {
+      const { zip, manifest } = await openBackup(file);
+      if (!manifest) {
         showToast(T('notBackup')); hideToast(3200);
         return;
       }
@@ -1662,14 +1751,14 @@
               if (nextMemo) have.memo = nextMemo;
               await putMeta(have);
             }
+            // 壊れている写真なら、バックアップの写真で入れ替える
+            if (await isBroken(have.id)) {
+              const { blob, thumb } = await photoFromBackup(zip, r);
+              await replaceBlobs(have.id, blob, thumb, r.name);
+            }
             merged++;
           } else {
-            const getP = zip.get(r.file);
-            if (!getP) throw new Error('missing ' + r.file);
-            const type = r.type || MIME[extOf(r.file)] || '';
-            const blob = await getP(type);
-            const getT = r.thumb && zip.get(r.thumb);
-            const thumb = getT ? await getT('image/jpeg') : await makeThumb(blob);
+            const { blob, thumb } = await photoFromBackup(zip, r);
             const date = Number(r.date) || Number(r.added) || Date.now();
             const sig = r.sig || `${r.name}|${blob.size}|${date}`;
             const rec = await addPhoto(blob, thumb, sig, date, { name: r.name, added: Number(r.added) || undefined, tags, memo });
@@ -1766,6 +1855,7 @@
       sortItems();
       render();
       if (missing.length) backfillDates(missing);
+      repairBrokenPhotos(); // 以前の読み込みで壊れた写真があれば直す
     } catch (err) {
       console.error(err);
       empty.querySelector('h2').textContent = T('storageFail');
