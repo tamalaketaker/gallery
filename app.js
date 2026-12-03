@@ -324,13 +324,13 @@
   let order = localStorage.getItem('order') === 'desc' ? 'desc' : 'asc';
   // タグ
   // タグの一覧は端末(localStorage)に保存。写真ごとのタグは IndexedDB の meta.tags
-  const DEFAULT_TAGS = ['鳥', '風景', '白黒'];
+  // 初めて使うときはタグなし（自分で作る）
   let TAGS = (() => {
     try {
       const v = JSON.parse(localStorage.getItem('tagList'));
       if (Array.isArray(v)) return v.filter((x) => typeof x === 'string' && x);
     } catch {}
-    return DEFAULT_TAGS.slice();
+    return [];
   })();
   const saveTags = () => localStorage.setItem('tagList', JSON.stringify(TAGS));
   let activeTag = null;       // 絞り込み中のタグ（null = すべて）
@@ -440,7 +440,7 @@
     return c;
   }
   function renderTagCloud() {
-    tagCloud.hidden = all.length === 0;
+    tagCloud.hidden = all.length === 0 || TAGS.length === 0; // タグを作るまでは出さない
     if (tagCloud.hidden) return;
     const c = tagCounts();
     const max = Math.max(1, ...Object.values(c));

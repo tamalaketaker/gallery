@@ -152,10 +152,14 @@ def check(p, name, files):
     page.screenshot(path=f'{OUT}/{slug}-3-info.png')
     page.click('#infoBtn'); page.wait_for_timeout(300)
 
+    # タグ: 最初はタグなし → 「新しいタグ」で作ると、この写真に付く
     page.click('#vtagAdd'); page.wait_for_timeout(300)
     if not page.is_visible('#vtagMenu'): problems.append('タグ追加メニューが開かない')
     else:
-        page.locator('#vtagMenu button').first.click(); page.wait_for_timeout(300)
+        if page.locator('#vtagMenu .tagopt').count(): problems.append('初めて使うのにタグが入っている')
+        page.once('dialog', lambda d: d.accept('鳥'))
+        page.click('#vtagMenu .tagact[data-act="new"]'); page.wait_for_timeout(400)
+        if page.locator('#vtags .vtag.on').count() != 1: problems.append('新しいタグが写真に付かない')
         page.screenshot(path=f'{OUT}/{slug}-4-tag.png')
 
     page.click('#closeBtn'); page.wait_for_timeout(500)
