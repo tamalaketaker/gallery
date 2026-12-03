@@ -30,8 +30,14 @@ Live: https://tamalaketaker.github.io/gallery/
 - 🗑 to delete
 - Trackpad pinch and scroll on iPad / Mac are supported too
 
+### Backup (⋯ menu)
+- **Export backup** saves every photo with its tags, notes and dates into one ZIP file. When it's ready, tap **Save** and choose where to keep it from the share sheet (e.g. "Save to Files" → iCloud Drive)
+- **Import backup** restores from that file — on another iPad / iPhone too. Photos already in the app aren't added twice; their tags are combined, and a note is filled in only if the photo has none
+- Also available as **Import backup** on the empty screen
+- The ZIP is uncompressed: `manifest.json` (tags, notes, dates) + `photos/` (original files, Exif intact) + `thumbs/`. You can open the photos in other apps as normal image files
+
 ### Other
-- Switch between **English / Japanese** with the button in the header (English by default; your choice is remembered on the device; tag names are not translated)
+- Switch between **English / Japanese** from the ⋯ menu (English by default; your choice is remembered on the device; tag names are not translated)
 - Dark theme
 - Layouts for iPad and iPhone, portrait and landscape (on narrow screens like iPhone SE, the logo shows only the crow)
 - Installable PWA that works offline once opened
@@ -42,11 +48,12 @@ Photos are stored **only on your device (Safari's IndexedDB)**.
 Nothing is uploaded and the app makes no external requests.
 The service worker caches only the app's own files.
 Exif location is shown as numbers only — it is never sent to a map service.
+A backup file goes only where you choose to save it. It contains your original photos, including their Exif location.
 
 Deleting in the app does not affect the Photos app on your iPad (imported photos are copies).
 
 > **Notes**
-> - Clearing Safari's "History and Website Data" also deletes your saved photos.
+> - Clearing Safari's "History and Website Data" also deletes your saved photos. Export a backup from time to time.
 >   To make this less likely, the app requests persistent storage with `navigator.storage.persist()` when importing.
 > - The Home Screen app and the page opened in Safari use separate storage.
 > - Location data may be removed when you pick photos (see "Options" in the photo picker).
