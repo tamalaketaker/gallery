@@ -75,9 +75,24 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
 
 ## 動作確認
 
-- ローカル: `python3 -m http.server 8000` → `http://localhost:8000/`
-- Playwright（Chromium）で iPad（`iPad Pro 11` / landscape）、iPhone（`iPhone 15`、`iPhone SE`）をエミュレートして確認する。
-  - 2本指の操作は CDP の `Input.dispatchTouchEvent` で送る。
-  - コンソールエラーが無いこと、横にはみ出さないこと（`scrollWidth === innerWidth`）を確認する。
-  - Service Worker の影響を避けるときは `serviceWorkers: 'block'`。更新時の挙動を見るときは有効にして確認する。
+**変更したら、PR（マージ用リンクを渡す）前に必ず iPad と iPhone 15 Pro の画面サイズを WebKit で確認する。** 結果（OK/NG とスクリーンショット）をユーザーに報告してから PR にする。
+
+- 確認スクリプト（`.claude/skills/webapp-testing` の Playwright を使用）:
+  ```sh
+  python3 .claude/skills/webapp-testing/scripts/with_server.py \
+      --server "python3 -m http.server 8000 --bind 127.0.0.1" --port 8000 \
+      -- python3 .claude/scripts/check.py <スクリーンショットの出力先>
+  ```
+  - 端末: `iPad Pro 11`（横・縦）、`iPhone 15 Pro`（縦・横）。ブラウザは WebKit（Safari と同じエンジン）。
+  - 内容: 写真の追加 → 一覧 → タップで全画面 → 左右スワイプ → 情報パネル → タグ追加 → 閉じる。
+    コンソールエラー、横のはみ出し（`scrollWidth > innerWidth`）、ヘッダーのボタン崩れを検出する。
+  - 変更した機能がスクリプトで確かめられないときは、スクリプトに確認を足すか、個別に WebKit で確かめる。
+- 準備（新しい環境で WebKit が無いとき）: `pip install playwright==<Node 版と同じバージョン>` と
+  `node /opt/node-tools/node_modules/playwright/cli.js install --with-deps webkit`（`cdn.playwright.dev` への通信が必要）。
+- WebKit での注意:
+  - 通常のコンテキストはプライベートブラウズ扱いで IndexedDB に Blob を保存できない。`launch_persistent_context` を使う。
+  - CDP が無いので2本指操作（ピンチ）は送れない。`new Touch()` も使えないため、スワイプは座標を持たせた Event を合成して送る。
+  - ピンチなど Chromium でしか試せない操作は、Chromium の CDP `Input.dispatchTouchEvent` で補う。
+- Service Worker の影響を避けるときは `serviceWorkers: 'block'`。更新時の挙動を見るときは有効にして確認する。
+- ローカルで手で開くとき: `python3 -m http.server 8000` → `http://localhost:8000/`
 - ただしエミュレーションは実機の Safari と挙動が違うことがある。**タッチ操作・キャッシュ・PWA に関わる変更は、ユーザーに実機での確認を依頼する。**
