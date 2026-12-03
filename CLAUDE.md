@@ -37,7 +37,7 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
 | IndexedDB `gallery`（version 1） `meta` | `{ id, sig, added, date, tags, memo }` 一覧表示用。`memo` は写真ごとのメモ（無ければ空扱い）。`date` は撮影日時（Exif → ファイル日付 → 取り込み日時） |
 | IndexedDB `thumbs` | `{ id, blob }` サムネイル（短辺 400px の JPEG） |
 | IndexedDB `photos` | `{ id, blob, name }` 元画像 |
-| localStorage | `order`（並び順）、`cellSize`（表示サイズ）、`tagList`（タグの一覧） |
+| localStorage | `order`（並び順）、`cellSize`（表示サイズ）、`tagList`（タグの一覧）、`lang`（表示言語 `en` / `ja`） |
 
 - **IndexedDB のバージョンやストア構成を変えない。** `simple` ブランチ版と同じ公開 URL（同じ保存領域）を共有するため、version を上げると古い版が開けなくなる。新しい項目は既存レコードへのフィールド追加か localStorage で対応する。
 - 既存データが無い・古い場合でも動くようにする（例: `date` が無い写真は起動時に補完、`tags` が無ければ空扱い）。
@@ -53,6 +53,8 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
   - 全画面表示では `touchmove` を `preventDefault` してページ全体の拡大を止める。ボタンや情報パネル（スクロールさせたい要素）は除外する。
 - iPhone 縦（幅 600px 以下）でヘッダーが崩れないこと。ボタンの文字は改行させない（`white-space: nowrap`）。幅 320px（iPhone SE）でも確認する。
 - 文字列を `innerHTML` に入れるときは必ずエスケープする（Exif やタグ名はユーザー由来の文字列）。
+- **画面の初期設定は英語**（端末の言語に関係なく。切り替えた言語は localStorage `lang` に記憶）。**画面の文言は英語・日本語の両方を用意する。** `app.js` 冒頭の `STR.ja` / `STR.en` に追加し、`T('key')` で使う。HTML の固定文言は `data-i18n` / `data-i18n-aria` を付ける。タグ名とメモ（ユーザーが書いたもの）は翻訳しない。
+  - 英語は日本語より長くなりやすい。幅 320px でヘッダーのタイトルとボタンが重ならないか確認する。
 
 ## デザイン
 
@@ -71,7 +73,7 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
 - 作業ブランチ（現在は `complex`。`simple` は旧版を残したブランチ）で変更してコミット・push する。`main` には直接 push しない。
 - 公開は `main` へのプルリクエストをユーザーがマージして行う。マージ後、GitHub Pages が自動で再公開する（Actions の「pages build and deployment」）。
   - マージ用ページ: `https://github.com/tamalaketaker/gallery/compare/main...<ブランチ名>`
-- 機能を変えたら `README.md` も更新する。
+- 機能を変えたら `README.md`（英語・GitHub で最初に表示される）と `README.ja.md`（日本語）の両方を更新する。
 
 ## 動作確認
 
@@ -83,10 +85,11 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
       --server "python3 -m http.server 8000 --bind 127.0.0.1" --port 8000 \
       -- python3 .claude/scripts/check.py <スクリーンショットの出力先>
   ```
-  - 端末: iPad Pro 13インチ（M4、1032×1376、横・縦）、`iPhone 15 Pro`（縦・横）。ブラウザは WebKit（Safari と同じエンジン）。
+  - 端末: iPad Pro 13インチ（M4、1032×1376、横・縦）、`iPhone 15 Pro`（縦・横）、幅の最小確認用に `iPhone SE`（320px）。ブラウザは WebKit（Safari と同じエンジン）。
     ユーザーの iPad は **iPad Pro 13インチ（M4）**。Playwright に定義が無いので `check.py` 内で定義している。
   - 内容: 写真の追加 → 一覧 → タップで全画面 → 左右スワイプ → 情報パネル → タグ追加 → 閉じる。
-    コンソールエラー、横のはみ出し（`scrollWidth > innerWidth`）、ヘッダーのボタン崩れを検出する。
+    初期表示が英語か確認したあと日本語に切り替えて上の流れを確認し、最後に英語に戻してタグ名以外に日本語が残っていないか確認する（確認用ブラウザの言語は日本語）。
+    コンソールエラー、横のはみ出し（`scrollWidth > innerWidth`）、ヘッダーのボタン崩れ・タイトルとの重なりを検出する。
   - 変更した機能がスクリプトで確かめられないときは、スクリプトに確認を足すか、個別に WebKit で確かめる。
 - 準備（新しい環境で WebKit が無いとき）: `pip install playwright==<Node 版と同じバージョン>` と
   `node /opt/node-tools/node_modules/playwright/cli.js install --with-deps webkit`（`cdn.playwright.dev` への通信が必要）。
