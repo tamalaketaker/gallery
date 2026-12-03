@@ -88,6 +88,8 @@ svg { width: 18px; height: 18px; flex: none; }
 #sortBtn svg { display: none; } /* 文字だけのボタンに揃える */
 #count { color: var(--graphite); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .actions { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+.btn.lang { color: var(--graphite); font-size: 13px; font-weight: 500; letter-spacing: .02em; }
+.btn.lang:active { color: var(--mat); }
 
 /* ================= タグクラウド ================= */
 #tagcloud {
@@ -458,6 +460,7 @@ body.selecting .cell.sel::after {
 }
 @media (max-width: 360px) {
   .btn { padding: 0 5px; }
+  #title span { display: none; } /* iPhone SE など: ロゴはカラスだけにしてボタンの場所を空ける */
 }
 
 /* 動きを減らす設定を尊重 */

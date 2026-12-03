@@ -1,5 +1,7 @@
 # Gallery
 
+日本語 | [English](README.en.md)
+
 iPad / iPhone 向けの軽量な写真ギャラリー Web アプリです。
 HTML / CSS / JavaScript のみ（フレームワーク・外部ライブラリ・ビルド不要）。
 
@@ -29,8 +31,9 @@ HTML / CSS / JavaScript のみ（フレームワーク・外部ライブラリ�
 - iPad / Mac のトラックパッドでのピンチ・スクロールにも対応
 
 ### その他
+- **日本語 / 英語** をヘッダーのボタンで切り替え（初回は端末の言語に合わせる。設定は端末に記憶。タグ名は翻訳しない）
 - ダークテーマ
-- iPad と iPhone（縦・横）の両方に対応したレイアウト
+- iPad と iPhone（縦・横）の両方に対応したレイアウト（iPhone SE など幅の狭い画面ではロゴをカラスだけに）
 - ホーム画面に追加できる PWA。一度開けばオフラインでも動作
 
 ## プライバシー
@@ -76,6 +79,8 @@ GitHub Pages の設定: **Settings → Pages** で Source を「Deploy from a br
 Service Worker はネットワーク優先です。オンライン時は常に最新のファイルを取得し、
 キャッシュはオフライン時だけ使います（ファイル同士の版ずれを防ぐため）。
 
+画面の文言は `app.js` 冒頭の `STR`（`ja` / `en`）にまとめています。文言を足すときは両方の言語に追加してください。
+
 ### ローカルで試す
 
 ```sh
@@ -88,11 +93,12 @@ python3 -m http.server 8000
 ```
 index.html             画面（アイコンは SVG で埋め込み）
 style.css              スタイル（ダークテーマ・iPhone 向けレイアウト）
-app.js                 アプリ本体（IndexedDB 保存・Exif 読み取り・一覧・全画面表示・ジェスチャー）
+app.js                 アプリ本体（IndexedDB 保存・Exif 読み取り・一覧・全画面表示・ジェスチャー・日本語/英語の文言）
 sw.js                  Service Worker（アプリ本体のオフラインキャッシュ）
 manifest.webmanifest   PWA マニフェスト
 icons/                 アイコン（192 / 512 / apple-touch-icon）
 .nojekyll              GitHub Pages で Jekyll 処理を無効化
+README.en.md           この README の英語版
 ```
 
 ### データの保存形式（IndexedDB `gallery`）

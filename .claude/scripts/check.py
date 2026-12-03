@@ -8,7 +8,8 @@
 
 スクリーンショットは引数で出力先を指定（既定: /tmp/gallery-check）。
 確認内容: 写真の追加 → 一覧（はみ出し無し）→ タップで全画面 → 左右スワイプ →
-情報パネル → メモ → 閉じる → タグ追加 → 再読み込み後のメモ。コンソールエラーがあれば失敗。
+情報パネル → メモ → 閉じる → タグ追加 → 再読み込み後のメモ →
+英語に切替（タグ名以外に日本語が残っていないか）→ 再読み込みで設定が残るか → 日本語に戻す。コンソールエラーがあれば失敗。
 """
 import io, os, sys, tempfile
 from playwright.sync_api import sync_playwright
@@ -25,7 +26,7 @@ CUSTOM = {
     'iPad Pro 13 (M4) landscape': {**IPAD_13, 'viewport': {'width': 1376, 'height': 1032}},
     'iPad Pro 13 (M4)': {**IPAD_13, 'viewport': {'width': 1032, 'height': 1376}},
 }
-DEVICES = ['iPad Pro 13 (M4) landscape', 'iPad Pro 13 (M4)', 'iPhone 15 Pro', 'iPhone 15 Pro landscape']
+DEVICES = ['iPad Pro 13 (M4) landscape', 'iPad Pro 13 (M4)', 'iPhone 15 Pro', 'iPhone 15 Pro landscape', 'iPhone SE']
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -68,12 +69,28 @@ SWIPE_JS = """([x0, y0, x1, y1]) => {
 }"""
 
 
+# 見えている文字のうち、タグ名・メモ以外に日本語が残っていないか（タグは翻訳しない）
+JA_LEFT_JS = """() => {
+  const ja = /[\\u3040-\\u30ff\\u4e00-\\u9fff]/;
+  const out = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) {
+    const el = n.parentElement;
+    if (!ja.test(n.textContent) || !el || !el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
+    if (el.closest('.tag, .vtag.on, .tagopt, #memo, .nomatch, #langBtn')) continue;
+    out.push(n.textContent.trim().slice(0, 30));
+  }
+  return out;
+}"""
+
+
 def check(p, name, files):
     problems = []
     dev = CUSTOM.get(name) or {k: v for k, v in p.devices[name].items() if k != 'default_browser_type'}
     # 通常のコンテキストはプライベートブラウズ扱いで、IndexedDB に Blob を保存できない。
     # 実際の Safari と同じ条件にするため、保存領域のあるコンテキストで開く。
-    ctx = p.webkit.launch_persistent_context(tempfile.mkdtemp(), **dev, service_workers='block')
+    # 端末の言語は日本語（ユーザーの iPad と同じ）。英語は画面の切替ボタンで確認する
+    ctx = p.webkit.launch_persistent_context(tempfile.mkdtemp(), **dev, locale='ja-JP', service_workers='block')
     page = ctx.pages[0] if ctx.pages else ctx.new_page()
     errors = []
     page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
@@ -89,6 +106,15 @@ def check(p, name, files):
     def overflow(step):
         sw, iw = page.evaluate('[document.documentElement.scrollWidth, innerWidth]')
         if sw > iw: problems.append(f'{step}: 横にはみ出し scrollWidth={sw} innerWidth={iw}')
+        # ヘッダーのタイトルとボタンが重なっていないか
+        ov = page.evaluate("""() => {
+          const b = document.querySelector('.brand'), a = document.querySelector('.actions');
+          if (!b || !a || !b.offsetParent) return 0;
+          const vis = [...b.querySelectorAll('h1, #count')].filter(e => e.offsetParent);
+          const right = Math.max(0, ...vis.map(e => e.getBoundingClientRect().right));
+          return Math.round(right - a.getBoundingClientRect().left);
+        }""")
+        if ov > 0: problems.append(f'{step}: ヘッダーのタイトルとボタンが {ov}px 重なっている')
     overflow('一覧')
     wrapped = page.evaluate("""[...document.querySelectorAll('#bar .btn:not([hidden])')]
         .filter(b => b.offsetParent && b.getBoundingClientRect().height > 60).map(b => b.id)""")
@@ -139,6 +165,27 @@ def check(p, name, files):
     page.locator('.cell').first.tap(); page.wait_for_selector('#viewer:not([hidden])')
     page.click('#infoBtn'); page.wait_for_selector('#memo')
     if page.input_value('#memo') != memo: problems.append('再読み込み後にメモが消えている')
+    page.click('#closeBtn'); page.wait_for_timeout(400)
+
+    # 言語切替: 英語にして、タグ名以外に日本語が残っていないか
+    page.click('#langBtn'); page.wait_for_timeout(300)
+    if page.evaluate('document.documentElement.lang') != 'en': problems.append('英語に切り替わらない')
+    overflow('英語の一覧')
+    wrapped = page.evaluate(JA_LEFT_JS)
+    if wrapped: problems.append(f'英語表示に日本語が残っている: {wrapped}')
+    page.screenshot(path=f'{OUT}/{slug}-6-en-grid.png')
+    page.locator('.cell').first.tap(); page.wait_for_selector('#viewer:not([hidden])')
+    page.click('#infoBtn'); page.wait_for_selector('#memo'); page.wait_for_timeout(300)
+    left = page.evaluate(JA_LEFT_JS)
+    if left: problems.append(f'英語の全画面に日本語が残っている: {left}')
+    overflow('英語の全画面')
+    page.screenshot(path=f'{OUT}/{slug}-7-en-viewer.png')
+    page.click('#closeBtn'); page.wait_for_timeout(300)
+    page.reload(); page.wait_for_load_state('networkidle'); page.wait_for_selector('.cell')
+    if page.evaluate('document.documentElement.lang') != 'en': problems.append('再読み込みで言語設定が戻った')
+    overflow('英語で再読み込み')
+    page.click('#langBtn'); page.wait_for_timeout(300)
+    if page.text_content('#sortBtn').strip() not in ('古い順', '新しい順'): problems.append('日本語に戻らない')
 
     problems += [f'コンソールエラー: {e}' for e in errors]
     ctx.close()

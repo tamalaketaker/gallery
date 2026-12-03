@@ -10,12 +10,156 @@
   const CELL_SIZES_PHONE = [66, 90, 150]; // iPhone 縦: 4列 / 3列 / 2列
   const phoneMQ = matchMedia('(max-width: 600px)');
 
+  /* ================= 言語（日本語 / 英語） ================= */
+  // タグ名はユーザーが付けたものなので翻訳しない
+  const STR = {
+    ja: {
+      stored: '端末内に保存',
+      photos: (n) => `${n}枚の写真`,
+      filtered: (t, k, n) => `#${t} ${k} / ${n}枚`,
+      monthCount: (n) => `${n}枚`,
+      noMatch: (t) => `「${t}」のタグが付いた写真はありません`,
+      all: 'すべて',
+      newTagPrompt: '新しいタグの名前を入力してください（20文字まで）',
+      delTagConfirm: (t, n) => `タグ「#${t}」を削除しますか？` + (n ? `\n${n}枚の写真からも外れます。` : ''),
+      del: '削除',
+      delN: (n) => `削除 (${n})`,
+      noTags: 'タグがありません',
+      newTag: '新しいタグ',
+      edit: '編集',
+      done: '完了',
+      asc: '古い順',
+      desc: '新しい順',
+      select: '選択',
+      cancel: 'キャンセル',
+      tagged: (n, t, on) => `${n}枚${on ? 'に' : 'から'} #${t} を${on ? '付けました' : '外しました'}`,
+      delSelConfirm: (n) => `${n}枚の写真を削除しますか？\n（このアプリ内のデータのみ削除され、iPadの写真アプリには影響しません）`,
+      delOneConfirm: 'この写真を削除しますか？\n（iPadの写真アプリには影響しません）',
+      loading: (d, n) => `読み込み中… ${d} / ${n}`,
+      added: (n) => `✓ ${n}枚 追加しました`,
+      noneAdded: '追加された写真はありません',
+      dup: (n) => `（重複 ${n}枚）`,
+      failed: (n) => `／${n}枚 読み込めませんでした`,
+      sec: (v) => `${v} 秒`,
+      equiv35: (f) => `35mm換算 ${f} mm`,
+      unknownCam: '不明なカメラ',
+      noCam: 'カメラ情報がありません',
+      fileName: 'ファイル名',
+      resolution: '解像度',
+      res: (w, h, mp) => `${w} × ${h}（${mp} MP）`,
+      size: 'サイズ',
+      format: '形式',
+      flash: 'フラッシュ',
+      flashOn: '発光',
+      flashOff: '非発光',
+      wb: 'ホワイトバランス',
+      manual: 'マニュアル',
+      auto: 'オート',
+      software: 'ソフトウェア',
+      location: '位置',
+      altitude: (m) => `（標高 ${m} m）`,
+      memo: 'メモ',
+      saved: '保存しました',
+      saveFailed: '保存できませんでした',
+      tagAdd: 'タグ追加',
+      storageFail: 'ストレージを開けませんでした',
+      // index.html
+      sortAria: '並び順切替',
+      sizeAria: '表示サイズ切替',
+      tag: 'タグ',
+      add: '追加',
+      tagMenuAria: '選択した写真のタグ',
+      tagcloudAria: 'タグクラウド',
+      gridAria: '写真一覧',
+      pick: '写真を選ぶ',
+      note: '写真はローカルに保存され、外部には送信されません',
+      viewerAria: '写真ビューア',
+      close: '閉じる',
+      info: '写真の情報',
+      vtagMenuAria: 'タグを選ぶ',
+      vtagsAria: 'この写真のタグ',
+      lang: 'EN',
+      langAria: 'Switch to English',
+    },
+    en: {
+      stored: 'Saved on this device',
+      photos: (n) => `${n} ${n === 1 ? 'photo' : 'photos'}`,
+      filtered: (t, k, n) => `#${t} ${k} / ${n}`,
+      monthCount: (n) => `${n}`,
+      noMatch: (t) => `No photos tagged #${t}`,
+      all: 'All',
+      newTagPrompt: 'Name the new tag (up to 20 characters)',
+      delTagConfirm: (t, n) => `Delete the tag #${t}?` + (n ? `\nIt will be removed from ${n} ${n === 1 ? 'photo' : 'photos'}.` : ''),
+      del: 'Delete',
+      delN: (n) => `Delete (${n})`,
+      noTags: 'No tags yet',
+      newTag: 'New tag',
+      edit: 'Edit',
+      done: 'Done',
+      asc: 'Oldest',
+      desc: 'Newest',
+      select: 'Select',
+      cancel: 'Cancel',
+      tagged: (n, t, on) => `${on ? 'Added' : 'Removed'} #${t} ${on ? 'to' : 'from'} ${n} ${n === 1 ? 'photo' : 'photos'}`,
+      delSelConfirm: (n) => `Delete ${n} ${n === 1 ? 'photo' : 'photos'}?\n(Only the copies in this app are deleted. Your Photos library is not affected.)`,
+      delOneConfirm: 'Delete this photo?\n(Your Photos library is not affected.)',
+      loading: (d, n) => `Adding… ${d} / ${n}`,
+      added: (n) => `✓ Added ${n} ${n === 1 ? 'photo' : 'photos'}`,
+      noneAdded: 'No photos were added',
+      dup: (n) => ` (${n} already added)`,
+      failed: (n) => ` / ${n} couldn't be read`,
+      sec: (v) => `${v} s`,
+      equiv35: (f) => `${f} mm (35mm equiv.)`,
+      unknownCam: 'Unknown camera',
+      noCam: 'No camera info',
+      fileName: 'File name',
+      resolution: 'Resolution',
+      res: (w, h, mp) => `${w} × ${h} (${mp} MP)`,
+      size: 'Size',
+      format: 'Format',
+      flash: 'Flash',
+      flashOn: 'Fired',
+      flashOff: 'Off',
+      wb: 'White balance',
+      manual: 'Manual',
+      auto: 'Auto',
+      software: 'Software',
+      location: 'Location',
+      altitude: (m) => ` (altitude ${m} m)`,
+      memo: 'Notes',
+      saved: 'Saved',
+      saveFailed: "Couldn't save",
+      tagAdd: 'Add tag',
+      storageFail: "Couldn't open storage",
+      sortAria: 'Change order',
+      sizeAria: 'Change thumbnail size',
+      tag: 'Tag',
+      add: 'Add',
+      tagMenuAria: 'Tags for selected photos',
+      tagcloudAria: 'Tags',
+      gridAria: 'Photos',
+      pick: 'Choose photos',
+      note: 'Photos are stored on this device and never uploaded.',
+      viewerAria: 'Photo viewer',
+      close: 'Close',
+      info: 'Photo info',
+      vtagMenuAria: 'Choose tags',
+      vtagsAria: 'Tags on this photo',
+      lang: '日本語',
+      langAria: '日本語に切り替え',
+    },
+  };
+  let lang = localStorage.getItem('lang');
+  if (!(lang in STR)) lang = /^ja\b/i.test(navigator.language || '') ? 'ja' : 'en';
+  const T = (key, ...a) => { const v = STR[lang][key]; return typeof v === 'function' ? v(...a) : v; };
+
   const $ = (s) => document.querySelector(s);
   const grid = $('#grid');
   const empty = $('#empty');
   const countEl = $('#count');
   const sizeBtn = $('#sizeBtn');
   const sortBtn = $('#sortBtn');
+  const langBtn = $('#langBtn');
   const tagSelBtn = $('#tagSelBtn');
   const tagMenu = $('#tagMenu');
   const selectBtn = $('#selectBtn');
@@ -159,8 +303,10 @@
   /* ================= 日付の表示 ================= */
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
   const monthKey = (t) => { const d = new Date(t); return d.getFullYear() * 100 + d.getMonth(); };
-  const monthLabel = (t) => { const d = new Date(t); return `${d.getFullYear()}年${d.getMonth() + 1}月`; };
-  const fullDate = (t) => { const d = new Date(t); return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${WD[d.getDay()]}曜日`; };
+  const EN_MONTH = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'long' });
+  const EN_DATE = new Intl.DateTimeFormat('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const monthLabel = (x) => { const d = new Date(x); return lang === 'en' ? EN_MONTH.format(d) : `${d.getFullYear()}年${d.getMonth() + 1}月`; };
+  const fullDate = (x) => { const d = new Date(x); return lang === 'en' ? EN_DATE.format(d) : `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${WD[d.getDay()]}曜日`; };
   const timeStr = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
   /* ================= 状態 ================= */
@@ -254,7 +400,7 @@
   function render() {
     const frag = document.createDocumentFragment();
     let key = null, tiles = null, small = null, n = 0;
-    const flush = () => { if (small) small.textContent = `${n}枚`; };
+    const flush = () => { if (small) small.textContent = T('monthCount', n); };
     for (const it of items) {
       const k = monthKey(it.date);
       if (k !== key) {
@@ -278,7 +424,7 @@
     if (activeTag && !items.length && all.length) {
       const p = document.createElement('p');
       p.className = 'nomatch';
-      p.textContent = `「${activeTag}」のタグが付いた写真はありません`;
+      p.textContent = T('noMatch', activeTag);
       frag.appendChild(p);
     }
     grid.replaceChildren(frag);
@@ -309,7 +455,7 @@
       b.lastChild.textContent = n;
       tagCloud.appendChild(b);
     };
-    mk(null, 'すべて', all.length, 14);
+    mk(null, T('all'), all.length, 14);
     // 枚数が多いタグほど大きく表示
     for (const t of TAGS) mk(t, `#${t}`, c[t], Math.round(13 + 9 * (c[t] / max)));
   }
@@ -335,7 +481,7 @@
   }
   // 新しいタグを作る（名前を入力）。作ったタグ名を返す
   function askNewTag() {
-    let name = prompt('新しいタグの名前を入力してください（20文字まで）');
+    let name = prompt(T('newTagPrompt'));
     if (name == null) return null;
     name = name.replace(/^[#＃\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 20);
     if (!name) return null;
@@ -346,8 +492,7 @@
   // タグを削除（付いている写真からも外す）
   async function deleteTag(t) {
     const using = all.filter((x) => tagsOf(x.id).includes(t)).map((x) => x.id);
-    const msg = `タグ「#${t}」を削除しますか？` + (using.length ? `\n${using.length}枚の写真からも外れます。` : '');
-    if (!confirm(msg)) return false;
+    if (!confirm(STR[lang].delTagConfirm(t, using.length))) return false;
     await setTag(using, t, false);
     TAGS = TAGS.filter((x) => x !== t);
     saveTags();
@@ -366,20 +511,22 @@
       const b = document.createElement('button');
       b.className = 'tagopt ' + (editing ? 'editing' : stateOf(t));
       b.dataset.tag = t;
-      b.innerHTML = '<i></i><span></span>' + (editing ? '<b class="del">削除</b>' : '');
+      b.innerHTML = '<i></i><span></span>' + (editing ? '<b class="del"></b>' : '');
+      if (editing) b.lastChild.textContent = T('del');
       b.querySelector('span').textContent = `#${t}`;
       menu.appendChild(b);
     }
     if (!TAGS.length) {
       const p = document.createElement('p');
       p.className = 'tagnone';
-      p.textContent = 'タグがありません';
+      p.textContent = T('noTags');
       menu.appendChild(p);
     }
     const foot = document.createElement('div');
     foot.className = 'tagfoot';
-    foot.innerHTML = '<button class="tagact" data-act="new"><svg><use href="#i-plus"/></svg><span>新しいタグ</span></button><button class="tagact" data-act="edit"></button>';
-    foot.lastChild.textContent = editing ? '完了' : '編集';
+    foot.innerHTML = '<button class="tagact" data-act="new"><svg><use href="#i-plus"/></svg><span></span></button><button class="tagact" data-act="edit"></button>';
+    foot.firstChild.lastChild.textContent = T('newTag');
+    foot.lastChild.textContent = T(editing ? 'done' : 'edit');
     if (editing) foot.firstChild.hidden = true;
     menu.appendChild(foot);
   }
@@ -413,7 +560,7 @@
 
   function updateUI() {
     const n = all.length;
-    countEl.textContent = !n ? '端末内に保存' : activeTag ? `#${activeTag} ${ids.length} / ${n}枚` : `${n}枚の写真`;
+    countEl.textContent = !n ? T('stored') : activeTag ? T('filtered', activeTag, ids.length, n) : T('photos', n);
     empty.hidden = n > 0;
     selectBtn.hidden = n === 0;
     sizeBtn.hidden = n === 0 || selecting;
@@ -423,7 +570,7 @@
     if (!selecting || !selected.size) tagMenu.hidden = true;
     if (n === 0 && selecting) toggleSelect(false);
     deleteSelBtn.disabled = selected.size === 0;
-    deleteSelBtn.lastChild.textContent = selected.size ? `削除 (${selected.size})` : '削除';
+    deleteSelBtn.lastChild.textContent = selected.size ? T('delN', selected.size) : T('del');
   }
 
   grid.addEventListener('click', (e) => {
@@ -456,7 +603,7 @@
 
   // 並び順切替
   const applyOrderLabel = () => {
-    sortBtn.lastChild.textContent = order === 'asc' ? '古い順' : '新しい順';
+    sortBtn.lastChild.textContent = T(order);
     sortBtn.classList.toggle('desc', order === 'desc');
   };
   applyOrderLabel();
@@ -473,7 +620,8 @@
   function toggleSelect(on = !selecting) {
     selecting = on;
     document.body.classList.toggle('selecting', on);
-    selectBtn.textContent = on ? 'キャンセル' : '選択';
+    selectBtn.textContent = T(on ? 'cancel' : 'select');
+    langBtn.hidden = on;
     deleteSelBtn.hidden = !on;
     $('#addBtn').hidden = on;
     if (!on) {
@@ -518,7 +666,7 @@
     const on = forceOn ?? !allHave; // 全部に付いていれば外す、そうでなければ付ける
     await setTag(sel, t, on);
     if (activeTag) { sortItems(); render(); } else renderTagCloud();
-    showToast(`${sel.length}枚${on ? 'に' : 'から'} #${t} を${on ? '付けました' : '外しました'}`);
+    showToast(STR[lang].tagged(sel.length, t, on));
     hideToast(1600);
   }, renderTagMenu));
   document.addEventListener('click', (e) => {
@@ -529,7 +677,7 @@
 
   deleteSelBtn.addEventListener('click', async () => {
     if (!selected.size) return;
-    if (!confirm(`${selected.size}枚の写真を削除しますか？\n（このアプリ内のデータのみ削除され、iPadの写真アプリには影響しません）`)) return;
+    if (!confirm(T('delSelConfirm', selected.size))) return;
     await removeIds([...selected]);
     toggleSelect(false);
   });
@@ -574,7 +722,7 @@
     if (!files.length) return;
 
     let done = 0, added = 0, skipped = 0, failed = 0;
-    const tick = () => showToast(`読み込み中… ${done} / ${files.length}`, done / files.length);
+    const tick = () => showToast(T('loading', done, files.length), done / files.length);
     tick();
 
     for (const file of files) {
@@ -596,9 +744,9 @@
       done++; tick();
     }
 
-    let msg = added ? `✓ ${added}枚 追加しました` : '追加された写真はありません';
-    if (skipped) msg += `（重複 ${skipped}枚）`;
-    if (failed) msg += `／${failed}枚 読み込めませんでした`;
+    let msg = added ? T('added', added) : T('noneAdded');
+    if (skipped) msg += T('dup', skipped);
+    if (failed) msg += T('failed', failed);
     showToast(msg, 1);
     hideToast(2800);
 
@@ -659,9 +807,9 @@
 
   const fmtBytes = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
   const fmtNum = (n, d = 1) => String(+n.toFixed(d));
-  function fmtExposure(t) {
-    if (!t) return null;
-    return t >= 1 ? `${fmtNum(t)} 秒` : `1/${Math.round(1 / t)} 秒`;
+  function fmtExposure(x) {
+    if (!x) return null;
+    return x >= 1 ? T('sec', fmtNum(x)) : T('sec', `1/${Math.round(1 / x)}`);
   }
   function gpsDeg(dms, ref) {
     if (!Array.isArray(dms) || dms.length < 3) return null;
@@ -686,7 +834,7 @@
 
     const i0 = (x && x.ifd0) || {}, ex = (x && x.exif) || {}, gps = (x && x.gps) || {};
     let html = `<div class="i-head"><div class="i-date">${esc(fullDate(it.date))}</div><div class="i-time">${esc(timeStr(it.date))}</div></div>`;
-    html += `<div class="i-memo"><textarea id="memo" rows="3" maxlength="${MEMO_MAX}" placeholder="メモ" aria-label="メモ"></textarea><div id="memoState" aria-live="polite"></div></div>`;
+    html += `<div class="i-memo"><textarea id="memo" rows="3" maxlength="${MEMO_MAX}" placeholder="${esc(T('memo'))}" aria-label="${esc(T('memo'))}"></textarea><div id="memoState" aria-live="polite"></div></div>`;
 
     // カメラ・撮影設定
     const make = i0[0x010F], model = i0[0x0110];
@@ -697,7 +845,7 @@
     if (iso) chips.push(`ISO ${iso}`);
     const focal = ex[0x920A], f35 = first(ex[0xA405]);
     if (focal) chips.push(`${fmtNum(focal)} mm`);
-    if (f35 && Math.round(focal) !== f35) chips.push(`35mm換算 ${f35} mm`);
+    if (f35 && Math.round(focal) !== f35) chips.push(T('equiv35', f35));
     const fn = ex[0x829D];
     if (fn) chips.push(`ƒ${fn.toFixed(1)}`);
     const exp = fmtExposure(ex[0x829A]);
@@ -707,35 +855,35 @@
 
     if (camera || lens || chips.length) {
       html += '<div class="i-cam">';
-      html += `<div class="i-model">${esc(camera || '不明なカメラ')}</div>`;
+      html += `<div class="i-model">${esc(camera || T('unknownCam'))}</div>`;
       if (lens) html += `<div class="i-lens">${esc(lens)}</div>`;
       if (chips.length) html += `<div class="i-chips">${chips.map((c) => `<span>${esc(c)}</span>`).join('')}</div>`;
       html += '</div>';
     } else {
-      html += '<div class="i-none">カメラ情報がありません</div>';
+      html += `<div class="i-none">${esc(T('noCam'))}</div>`;
     }
 
     // ファイル情報など
     const rows = [];
-    if (rec.name) rows.push(['ファイル名', rec.name]);
+    if (rec.name) rows.push([T('fileName'), rec.name]);
     let wh = size;
     if (wh && [5, 6, 7, 8].includes(first(i0[0x0112]))) wh = [wh[1], wh[0]]; // 回転を考慮
-    if (wh) rows.push(['解像度', `${wh[0]} × ${wh[1]}（${fmtNum((wh[0] * wh[1]) / 1e6)} MP）`]);
-    rows.push(['サイズ', fmtBytes(blob.size)]);
-    if (blob.type) rows.push(['形式', blob.type.replace('image/', '').toUpperCase()]);
+    if (wh) rows.push([T('resolution'), T('res', wh[0], wh[1], fmtNum((wh[0] * wh[1]) / 1e6))]);
+    rows.push([T('size'), fmtBytes(blob.size)]);
+    if (blob.type) rows.push([T('format'), blob.type.replace('image/', '').toUpperCase()]);
     const flash = first(ex[0x9209]);
-    if (typeof flash === 'number') rows.push(['フラッシュ', flash & 1 ? '発光' : '非発光']);
+    if (typeof flash === 'number') rows.push([T('flash'), T(flash & 1 ? 'flashOn' : 'flashOff')]);
     const wb = first(ex[0xA403]);
-    if (typeof wb === 'number') rows.push(['ホワイトバランス', wb ? 'マニュアル' : 'オート']);
-    if (i0[0x0131]) rows.push(['ソフトウェア', i0[0x0131]]);
+    if (typeof wb === 'number') rows.push([T('wb'), T(wb ? 'manual' : 'auto')]);
+    if (i0[0x0131]) rows.push([T('software'), i0[0x0131]]);
     const lat = gpsDeg(gps[2], gps[1]), lon = gpsDeg(gps[4], gps[3]);
     if (lat != null && lon != null) {
       let pos = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
       const alt = gps[6];
-      if (typeof alt === 'number') pos += `（標高 ${Math.round(first(gps[5]) === 1 ? -alt : alt)} m）`;
-      rows.push(['位置', pos]);
+      if (typeof alt === 'number') pos += T('altitude', Math.round(first(gps[5]) === 1 ? -alt : alt));
+      rows.push([T('location'), pos]);
     }
-    const wraps = new Set(['ファイル名', '位置']); // 長くなる項目だけ折り返す
+    const wraps = new Set([T('fileName'), T('location')]); // 長くなる項目だけ折り返す
     html += `<dl class="i-rows">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd${wraps.has(k) ? ' class="wrap"' : ''}>${esc(v)}</dd>`).join('')}</dl>`;
     infoPanel.innerHTML = html;
     const ta = $('#memo');
@@ -763,10 +911,10 @@
     try {
       await putMeta(m);
       const st = $('#memoState');
-      if (st && ta.isConnected) st.textContent = '保存しました';
+      if (st && ta.isConnected) st.textContent = T('saved');
     } catch {
       const st = $('#memoState');
-      if (st) st.textContent = '保存できませんでした';
+      if (st) st.textContent = T('saveFailed');
     }
     if (ids[index] === id) markMemo();
   }
@@ -847,7 +995,8 @@
     const add = document.createElement('button');
     add.className = 'vtag add' + (vtagMenu.hidden ? '' : ' open');
     add.id = 'vtagAdd';
-    add.innerHTML = '<svg><use href="#i-plus"/></svg><span>タグ追加</span>';
+    add.innerHTML = '<svg><use href="#i-plus"/></svg><span></span>';
+    add.lastChild.textContent = T('tagAdd');
     vtags.appendChild(add);
     if (!vtagMenu.hidden) renderVtagMenu();
   }
@@ -1173,7 +1322,7 @@
   $('#closeBtn').addEventListener('click', closeViewer);
 
   $('#vdelBtn').addEventListener('click', async () => {
-    if (!confirm('この写真を削除しますか？\n（iPadの写真アプリには影響しません）')) return;
+    if (!confirm(T('delOneConfirm'))) return;
     await removeIds([ids[index]]);
     if (!ids.length) { closeViewer(); return; }
     index = Math.min(index, ids.length - 1);
@@ -1205,6 +1354,23 @@
     render();
   }
 
+  /* ---- 言語の切り替え ---- */
+  function applyLang() {
+    document.documentElement.lang = lang;
+    for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = T(el.dataset.i18n);
+    for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', T(el.dataset.i18nAria));
+    applyOrderLabel();
+    selectBtn.textContent = T(selecting ? 'cancel' : 'select');
+  }
+  langBtn.addEventListener('click', () => {
+    lang = lang === 'ja' ? 'en' : 'ja';
+    localStorage.setItem('lang', lang);
+    applyLang();
+    render();
+    if (!tagMenu.hidden) renderTagMenu();
+  });
+  applyLang();
+
   async function init() {
     try {
       const meta = await getAllMeta();
@@ -1222,7 +1388,7 @@
       if (missing.length) backfillDates(missing);
     } catch (err) {
       console.error(err);
-      empty.querySelector('h2').textContent = 'ストレージを開けませんでした';
+      empty.querySelector('h2').textContent = T('storageFail');
       updateUI();
     }
   }
