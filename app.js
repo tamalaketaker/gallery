@@ -82,8 +82,6 @@
       lang: 'English',
       langAria: 'Switch to English',
       more: 'その他',
-      backupShort: 'バックアップ',
-      restoreShort: '復元',
       exportBackup: 'バックアップを書き出す',
       importBackup: 'バックアップを読み込む',
       exporting: (d, n) => `書き出し中… ${d} / ${n}`,
@@ -167,8 +165,6 @@
       lang: '日本語',
       langAria: '日本語に切り替え',
       more: 'More',
-      backupShort: 'Back up',
-      restoreShort: 'Restore',
       exportBackup: 'Export backup',
       importBackup: 'Import backup',
       exporting: (d, n) => `Exporting… ${d} / ${n}`,
@@ -197,7 +193,7 @@
   const sortBtn = $('#sortBtn');
   const langBtn = $('#langBtn');
   const moreBtn = $('#moreBtn');
-  const wideActs = $('#wideActs'); // iPad など広い画面: バックアップと言語をヘッダーに直接置く
+  const wideActs = $('#wideActs'); // iPad など広い画面: 言語をヘッダーに直接置く
   const moreMenu = $('#moreMenu');
   const tagSelBtn = $('#tagSelBtn');
   const tagMenu = $('#tagMenu');
@@ -627,7 +623,6 @@
     selectBtn.hidden = n === 0;
     sizeBtn.hidden = n === 0 || selecting;
     sortBtn.hidden = n === 0 || selecting;
-    $('#backupBtn').hidden = n === 0; // 写真が無いときは書き出すものが無い
     tagSelBtn.hidden = !selecting;
     tagSelBtn.disabled = selected.size === 0;
     if (!selecting || !selected.size) tagMenu.hidden = true;
@@ -1915,7 +1910,7 @@
     if (moreMenu.hidden) return;
     if (!e.composedPath().some((n) => n === moreMenu || n === moreBtn)) setMoreMenu(false);
   });
-  for (const b of [$('#exportBtn'), $('#backupBtn')]) {
+  for (const b of [$('#exportBtn')]) {
     b.addEventListener('click', async () => {
       setMoreMenu(false);
       endSave();
