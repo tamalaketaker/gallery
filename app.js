@@ -835,9 +835,19 @@
   const fullUrls = new Map(); // id -> objectURL (前後3枚分のみ保持)
   const slides = () => track.children; // [prev, cur, next]
 
+  // 画像をデコードしてから表示する（表示中に描き替わってチラつかないように）
+  async function showImg(img, id, url) {
+    if (img.getAttribute('src') === url) return;
+    const pre = new Image();
+    pre.src = url;
+    try { await pre.decode(); } catch {}
+    if (img.dataset.id === String(id) && img.getAttribute('src') !== url) img.src = url;
+  }
+
   async function fillSlide(slide, i) {
     const img = slide.firstElementChild;
     const id = ids[i];
+    if (img.dataset.id === String(id) && id !== undefined) return; // 同じ写真なら触らない
     img.dataset.id = id ?? '';
     if (id === undefined) { img.removeAttribute('src'); return; }
     let url = fullUrls.get(id);
@@ -848,8 +858,12 @@
       if (!blob || img.dataset.id !== String(id)) return;
       url = fullUrls.get(id) || URL.createObjectURL(blob);
       fullUrls.set(id, url);
+    } else {
+      // 別の写真が見えたままにならないよう、元画像が出るまでサムネイルを置く
+      const t = thumbUrls.get(id);
+      if (t) img.src = t; else img.removeAttribute('src');
     }
-    if (img.dataset.id === String(id)) img.src = url;
+    await showImg(img, id, url);
   }
 
   /* ---- 情報パネル（Exif） ---- */
@@ -1124,12 +1138,13 @@
     const end = () => {
       if (finished) return;
       finished = true;
-      track.removeEventListener('transitionend', end);
+      track.removeEventListener('transitionend', onEnd);
       animating = false;
       done && done();
     };
-    track.addEventListener('transitionend', end);
-    setTimeout(end, 380); // transitionend が来ない場合の保険
+    const onEnd = (e) => { if (e.target === track) end(); }; // 画像のズームの transitionend は無視
+    track.addEventListener('transitionend', onEnd);
+    setTimeout(end, 520); // transitionend が来ない場合の保険
   }
 
   function go(dir) {
