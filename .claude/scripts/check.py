@@ -77,7 +77,7 @@ JA_LEFT_JS = """() => {
   for (let n; (n = walk.nextNode());) {
     const el = n.parentElement;
     if (!ja.test(n.textContent) || !el || !el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
-    if (el.closest('.tag, .vtag.on, .tagopt, #memo, .nomatch, #langBtn, #langBtn2')) continue;
+    if (el.closest('.tag[data-tag], .vtag.on, .tagopt, #memo, .nomatch, #langBtn, #langBtn2')) continue;
     out.push(n.textContent.trim().slice(0, 30));
   }
   return out;
@@ -335,6 +335,16 @@ def check(p, name, files):
     if page.is_visible('#viewer'): problems.append('閉じるボタンで全画面が閉じない')
     overflow('閉じた後')
     page.screenshot(path=f'{OUT}/{slug}-5-after.png')
+
+    # 一覧のタグクラウドの「新しいタグ」からもタグを作れる
+    if not page.is_visible('#tagcloud .tagnew'): problems.append('一覧に「新しいタグ」が出ていない')
+    else:
+        page.once('dialog', lambda d: d.accept('花'))
+        page.click('#tagcloud .tagnew'); page.wait_for_timeout(400)
+        if not page.is_visible('#tagcloud .tag[data-tag="花"]'): problems.append('一覧の「新しいタグ」でタグができない')
+        overflow('一覧でタグを作った後')
+        page.screenshot(path=f'{OUT}/{slug}-5b-newtag.png')
+        page.wait_for_timeout(2600)  # 通知が消えるのを待つ
 
     # 再読み込みしてもメモが残っている
     page.reload(); page.wait_for_load_state('networkidle')

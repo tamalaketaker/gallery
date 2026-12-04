@@ -31,7 +31,8 @@ Live: https://tamalaketaker.github.io/gallery/
 - Toggle **Oldest ⇔ Newest** with the button at the top right (remembered on the device)
 - Three thumbnail sizes (larger on iPad; 4 / 3 / 2 columns on iPhone)
 - **Select** mode to delete or tag several photos at once
-- Filter by tag with the tag cloud (shown once you have tags)
+- Filter by tag with the tag cloud
+- Create tags right from the grid with **＋ New tag** at the end of the tag cloud (add them to photos with **Select** → **Tag**)
 - Thumbnails load lazily, and ones far off-screen are released from memory
 
 ### Full screen (tap a photo)

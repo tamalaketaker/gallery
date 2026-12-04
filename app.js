@@ -26,6 +26,7 @@
       delN: (n) => `削除 (${n})`,
       noTags: 'タグがありません',
       newTag: '新しいタグ',
+      tagCreated: (t) => `#${t} を作りました。「選択」から写真に付けられます`,
       edit: '編集',
       done: '完了',
       asc: '古い順',
@@ -110,6 +111,7 @@
       delN: (n) => `Delete (${n})`,
       noTags: 'No tags yet',
       newTag: 'New tag',
+      tagCreated: (t) => `Created #${t}. Use Select to add it to photos`,
       edit: 'Edit',
       done: 'Done',
       asc: 'Oldest',
@@ -498,7 +500,7 @@
     return c;
   }
   function renderTagCloud() {
-    tagCloud.hidden = all.length === 0 || TAGS.length === 0; // タグを作るまでは出さない
+    tagCloud.hidden = all.length === 0; // 写真があれば出す（タグが無いうちは「新しいタグ」だけ）
     if (tagCloud.hidden) return;
     const c = tagCounts();
     const max = Math.max(1, ...Object.values(c));
@@ -513,13 +515,27 @@
       b.lastChild.textContent = n;
       tagCloud.appendChild(b);
     };
-    mk(null, T('all'), all.length, 14);
+    if (TAGS.length) mk(null, T('all'), all.length, 14);
     // 枚数が多いタグほど大きく表示
     for (const t of TAGS) mk(t, `#${t}`, c[t], Math.round(13 + 9 * (c[t] / max)));
+    const nb = document.createElement('button');
+    nb.className = 'tag tagnew';
+    nb.dataset.act = 'new';
+    nb.innerHTML = '<svg aria-hidden="true"><use href="#i-plus"/></svg><span></span>';
+    nb.lastChild.textContent = T('newTag');
+    tagCloud.appendChild(nb);
   }
   tagCloud.addEventListener('click', (e) => {
     const b = e.target.closest('.tag');
     if (!b) return;
+    if (b.dataset.act === 'new') {
+      const t = askNewTag();
+      if (!t) return;
+      renderTagCloud();
+      showToast(T('tagCreated', t));
+      hideToast(2400);
+      return;
+    }
     const t = b.dataset.tag || null;
     activeTag = (t && activeTag !== t) ? t : null;
     sortItems();

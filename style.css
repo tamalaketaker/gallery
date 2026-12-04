@@ -115,6 +115,8 @@ svg { width: 18px; height: 18px; flex: none; }
 .tag small { font-size: 11px; font-variant-numeric: tabular-nums; }
 .tag:active { opacity: .5; }
 .tag.on { color: var(--mat); border-bottom-color: var(--mat); }
+.tagnew { font-size: 13px; align-items: center; white-space: nowrap; }
+.tagnew svg { width: 13px; height: 13px; }
 
 /* ================= 一覧 ================= */
 #grid { padding: 0 calc(var(--sr) + var(--pad)) calc(var(--sb) + 48px) calc(var(--sl) + var(--pad)); }
