@@ -1,6 +1,6 @@
 // アプリ本体だけをキャッシュしてオフラインで動作させる。
 // 写真データは IndexedDB にあり、ここでは一切扱わない。
-const CACHE = 'gallery-v33';
+const CACHE = 'gallery-v34';
 const ASSETS = [
   './',
   './index.html',
