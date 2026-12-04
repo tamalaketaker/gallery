@@ -12,6 +12,10 @@ HTML / CSS / JavaScript のみ（フレームワーク・外部ライブラリ�
 写真を全画面で開くと、渦巻く葉の装飾フレームに入ります。
 飾りはすべて SVG で描いています（画像ファイルや Web フォントは使いません）。
 
+![一覧: 月ごとに並んだ額縁入りの写真と、上にタグ](docs/grid.jpg)
+
+![全画面表示: 装飾フレームに入った写真と、Exif の窓](docs/viewer.jpg)
+
 ## 対応環境
 
 | | |
@@ -132,6 +136,7 @@ icons/                 アイコン（192 / 512 / apple-touch-icon）
 .nojekyll              GitHub Pages で Jekyll 処理を無効化
 README.ja.md           この README（日本語版。英語版は README.md）
 LICENSE                MIT ライセンス
+docs/                  README 用のスクリーンショット（アプリ本体には含まれない）
 ```
 
 ### データの保存形式（IndexedDB `gallery`）

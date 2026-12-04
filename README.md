@@ -12,6 +12,10 @@ Each photo sits in a double-line frame with small corner fittings, the whole scr
 acanthus border, and a photo opened full screen gets an ornate frame of scrolling leaves.
 All ornaments are drawn as inline SVG — no image files, no web fonts.
 
+![The photo grid: framed thumbnails grouped by month, with tags along the top](docs/grid.jpg)
+
+![A photo opened full screen in the ornate frame, with the Exif panel open](docs/viewer.jpg)
+
 ## Supported devices
 
 | | |
@@ -132,6 +136,7 @@ icons/                 Icons (192 / 512 / apple-touch-icon)
 .nojekyll              Disables Jekyll on GitHub Pages
 README.ja.md           This README in Japanese
 LICENSE                MIT License
+docs/                  Screenshots for this README (not part of the app)
 ```
 
 ### Data format (IndexedDB `gallery`)
