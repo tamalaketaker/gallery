@@ -337,14 +337,29 @@ def check(p, name, files):
     page.screenshot(path=f'{OUT}/{slug}-5-after.png')
 
     # 一覧のタグクラウドの「新しいタグ」からもタグを作れる
-    if not page.is_visible('#tagcloud .tagnew'): problems.append('一覧に「新しいタグ」が出ていない')
+    if not page.is_visible('#tagcloud [data-act="new"]'): problems.append('一覧に「新しいタグ」が出ていない')
     else:
         page.once('dialog', lambda d: d.accept('花'))
-        page.click('#tagcloud .tagnew'); page.wait_for_timeout(400)
+        page.click('#tagcloud [data-act="new"]'); page.wait_for_timeout(400)
         if not page.is_visible('#tagcloud .tag[data-tag="花"]'): problems.append('一覧の「新しいタグ」でタグができない')
         overflow('一覧でタグを作った後')
         page.screenshot(path=f'{OUT}/{slug}-5b-newtag.png')
         page.wait_for_timeout(2600)  # 通知が消えるのを待つ
+        # 編集: 名前の変更（花 → 草）と削除
+        page.click('#tagcloud [data-act="edit"]'); page.wait_for_timeout(300)
+        overflow('タグの編集中')
+        page.screenshot(path=f'{OUT}/{slug}-5c-tagedit.png')
+        page.once('dialog', lambda d: d.accept('草'))
+        page.click('#tagcloud .tag[data-tag="花"] span'); page.wait_for_timeout(400)
+        if not page.is_visible('#tagcloud .tag[data-tag="草"]') or page.is_visible('#tagcloud .tag[data-tag="花"]'):
+            problems.append('一覧でタグの名前を変えられない')
+        page.once('dialog', lambda d: d.accept())
+        page.click('#tagcloud .tag[data-tag="草"] .del'); page.wait_for_timeout(400)
+        if page.is_visible('#tagcloud .tag[data-tag="草"]'): problems.append('一覧でタグを削除できない')
+        if not page.is_visible('#tagcloud .tag[data-tag="鳥"]'): problems.append('別のタグまで消えた')
+        page.click('#tagcloud [data-act="done"]'); page.wait_for_timeout(300)
+        if not page.is_visible('#tagcloud [data-act="new"]'): problems.append('編集を終えても元に戻らない')
+        page.wait_for_timeout(2200)  # 通知が消えるのを待つ
 
     # 再読み込みしてもメモが残っている
     page.reload(); page.wait_for_load_state('networkidle')

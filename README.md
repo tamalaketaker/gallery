@@ -32,7 +32,7 @@ Live: https://tamalaketaker.github.io/gallery/
 - Three thumbnail sizes (larger on iPad; 4 / 3 / 2 columns on iPhone)
 - **Select** mode to delete or tag several photos at once
 - Filter by tag with the tag cloud
-- Create tags right from the grid with **＋ New tag** at the end of the tag cloud (add them to photos with **Select** → **Tag**)
+- Manage tags right from the grid: **＋ New tag** at the end of the tag cloud creates one, and **Edit** lets you rename a tag (tap its name) or delete it (**Delete**). Renaming to an existing name merges the two. Add tags to photos with **Select** → **Tag**
 - Thumbnails load lazily, and ones far off-screen are released from memory
 
 ### Full screen (tap a photo)
@@ -43,7 +43,7 @@ Live: https://tamalaketaker.github.io/gallery/
   - Date and time, camera and lens, ISO, focal length (35mm equivalent), aperture, shutter speed, exposure compensation
   - File name, resolution, file size, format, flash, white balance, software, location (latitude, longitude, altitude)
 - **Notes**: write a note for each photo (retouching details, etc.) at the top of the info panel. Saved automatically as you type. Photos with a note get a small mark on ⓘ
-- **Add tag** to add or remove tags on a photo, or create new tags (there are no tags at first — create your own with **New tag**)
+- **Add tag** to add or remove tags on a photo, or create new tags (there are no tags at first — create your own with **New tag**). **Edit** in that menu renames (tap a tag) or deletes tags
 - 🗑 to delete
 - Trackpad pinch and scroll on iPad / Mac are supported too
 
