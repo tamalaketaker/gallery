@@ -1,0 +1,279 @@
+"""全画面表示の額縁（唐草の装飾フレーム、白黒）の SVG を作る。
+
+使い方: python3 .claude/scripts/ornate_frame.py
+  → style.css の ornate-frame:start 〜 end の間に貼る CSS 変数を出力する。
+    --of-frame: 縁（border-image、9 分割、1 マス 32。四隅 32×32、辺は 96×32 のタイル）。
+                内側に太線と細線の二重線（角は閉じる）、外側に細い線と小さな葉。
+    --of-tl / --of-tr / --of-bl / --of-br: 四隅の唐草（4×4 単位）
+    --of-ct / --of-cb: 上下の辺の中央の飾り（6×1 単位）、--of-cl / --of-cr: 左右の辺の中央（1×6 単位）
+  python3 .claude/scripts/ornate_frame.py <出力フォルダ> で、確認用に SVG ファイルも書き出す。
+
+32 を 1 単位とし、CSS で縁の幅（--fb）に合わせて拡大する。縁の帯は外側から 0〜21 が飾り、23〜26.5 が太線、
+29.4 が細線。飾りは黒い縁取り（後ろの線を隠す）付きで重ねる。写真には重ねない。
+渦巻きは曲がり具合を少しずつ強めて自然に巻き込ませ、葉は炎のような形で、根元から先へ細くなる。
+"""
+import math
+import os
+import random
+import sys
+
+random.seed(4)
+INK = '#ECEAE4'
+
+
+def f(v):
+    return f'{v:.1f}'.rstrip('0').rstrip('.')
+
+
+def poly(pts):
+    """閉じた形。角を丸めるため、中点を通る二次曲線でつなぐ"""
+    n = len(pts)
+    mid = lambda a, b: ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    m0 = mid(pts[-1], pts[0])
+    d = f'M{f(m0[0])} {f(m0[1])}'
+    for i in range(n):
+        a, b = pts[i], pts[(i + 1) % n]
+        m = mid(a, b)
+        d += f'Q{f(a[0])} {f(a[1])} {f(m[0])} {f(m[1])}'
+    return d + 'Z'
+
+
+BOX = [1e9, 1e9, -1e9, -1e9]  # 描いた範囲（はみ出しの確認用）
+
+
+def ribbon(center, width):
+    """中心線 center に沿って、幅 width(t)（t: 0〜1）の帯（塗りつぶす形）を作る"""
+    n = len(center)
+    left, right = [], []
+    for i, (x, y) in enumerate(center):
+        a = center[max(0, i - 1)]
+        b = center[min(n - 1, i + 1)]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        ln = math.hypot(dx, dy) or 1
+        nx, ny = -dy / ln, dx / ln
+        w = width(i / (n - 1)) / 2
+        left.append((x + nx * w, y + ny * w))
+        right.append((x - nx * w, y - ny * w))
+    for x, y in left + right:
+        BOX[0], BOX[1], BOX[2], BOX[3] = min(BOX[0], x), min(BOX[1], y), max(BOX[2], x), max(BOX[3], y)
+    return poly(left + right[::-1])
+
+
+def curve(x, y, heading, length, k0, k1, power=2.5, step=1.0):
+    """曲がり具合を k0 から k1 へ強めながら進む線（渦巻き）"""
+    pts = [(x, y)]
+    th = heading
+    s = 0
+    while s < length:
+        t = s / length
+        th += (k0 + (k1 - k0) * t ** power) * step
+        x += math.cos(th) * step
+        y += math.sin(th) * step
+        pts.append((x, y))
+        s += step
+    return pts
+
+
+def spiral(x0, y0, lead, R, turns, up=True, west=False, end=.22, wave=0):
+    """(x0, y0) から横へ lead だけ進み、半径 R から小さくなりながら turns 回巻く渦。
+    up: 上（外側）へ巻く。west: 左へ進む"""
+    sx = -1 if west else 1
+    pts = []
+    n = max(2, int(lead / 2))
+    for i in range(n):
+        t = i / n
+        pts.append((x0 + sx * lead * t, y0 + wave * math.sin(t * math.pi)))
+    cx, cy = x0 + sx * lead, y0 + (-R if up else R)
+    total = turns * 2 * math.pi
+    m = int(turns * 16)
+    for i in range(m + 1):
+        t = i / m
+        r = R * (1 - (1 - end) * t ** .8)
+        a = t * total
+        # 進む向きから巻き始める: 下（上へ巻くとき）の点から反時計回り（画面上）
+        if up:
+            px, py = cx + sx * r * math.sin(a), cy + r * math.cos(a)
+        else:
+            px, py = cx + sx * r * math.sin(a), cy - r * math.cos(a)
+        pts.append((px, py))
+    return pts
+
+
+def stem(x, y, heading, length, k0, k1, w0, w1=.5, power=2.5):
+    pts = curve(x, y, heading, length, k0, k1, power)
+    pts = pts[::2] + ([pts[-1]] if len(pts) % 2 == 0 else [])  # 形を出すのは 2 つおきの点で足りる
+    return ribbon(pts, lambda t: w0 + (w1 - w0) * t), pts
+
+
+def leaf(x, y, ang, length, width, bend=.5):
+    """炎のような葉: 根元は細く、中ほどで太く、先は反りながらとがる"""
+    pts = curve(x, y, ang, length, 0, bend / length * 6, power=1.6, step=length / 10)
+    return ribbon(pts, lambda t: width * (math.sin(math.pi * min(1, t * 1.15)) ** .9) * (1 - t * .35) + .25)
+
+
+def bead(x, y, r):
+    return f'M{f(x + r)} {f(y)}a{f(r)} {f(r)} 0 1 0 {f(-2 * r)} 0a{f(r)} {f(r)} 0 1 0 {f(2 * r)} 0Z'
+
+
+def at(pts, s):
+    """線上の s 番目の点と、その向き"""
+    i = max(1, min(len(pts) - 1, int(s)))
+    (ax, ay), (bx, by) = pts[i - 1], pts[i]
+    return bx, by, math.atan2(by - ay, bx - ax)
+
+
+def mirror_diag(d):
+    """パスの x と y を入れ替える（角の唐草を対角線で折り返す）"""
+    import re
+    nums = re.findall(r'[A-Za-z]|-?\d*\.?\d+', d)
+    out, buf = [], []
+    for tok in nums:
+        if tok.isalpha():
+            out += buf
+            buf = []
+            out.append(tok)
+        else:
+            buf.append(tok)
+            if len(buf) == 2:
+                out += [buf[1], buf[0]]
+                buf = []
+    out += buf
+    s = ''
+    for tok in out:
+        s += tok if tok.isalpha() else (' ' if s and not s[-1].isalpha() else '') + tok
+    return s
+
+
+# ---------------- 四隅の唐草（外側の角が (0,0)、上の辺に沿う半分を作り、対角線で折り返す） ----------------
+def corner_half():
+    parts = []
+    main = spiral(16, 14.5, 58, 7, 1.55, up=True, wave=-2)
+    parts.append(ribbon(main, lambda t: 4.6 - 3.4 * t))
+    n = len(main)
+    # 外側（上）へ反り返る大きな葉と、内側の小さな葉
+    for k, side, ln, wd in ((.08, -1, 13, 6.6), (.2, -1, 12, 6.2), (.32, -1, 10.5, 5.4), (.14, 1, 5, 3.8), (.27, 1, 4.6, 3.4),
+                            (.62, 1, 6, 3.6)):
+        x, y, th = at(main, k * n)
+        ang = th + math.pi + side * .85
+        parts.append(leaf(x, y, ang, ln, wd, bend=side * -1.1))
+    # 下へ巻く小さな渦（途中から枝分かれ）
+    x, y, th = at(main, .36 * n)
+    small = spiral(x, y, 4, 3.2, 1.3, up=False, west=True)
+    parts.append(ribbon(small, lambda t: 2.4 - 1.8 * t))
+    return parts
+
+
+def corner_svg():
+    half = corner_half()
+    other = [mirror_diag(d) for d in half]
+    # 角の扇形の葉と、小さな玉
+    fan = [leaf(15, 15, -math.pi * .75 + a, ln, wd, bend=b) for a, ln, wd, b in
+           ((0, 15, 7.4, 0), (.6, 11, 5.6, .7), (-.6, 11, 5.6, -.7))]
+    return ''.join(half + other + fan) + bead(16.5, 16.5, 2.6)
+
+
+# ---------------- 辺の中央の飾り（上の辺用、幅 192 × 高さ 32、中心 x=96） ----------------
+def center_left():
+    parts = []
+    main = spiral(90, 14.5, 50, 6.6, 1.5, up=True, west=True, wave=-1.5)
+    parts.append(ribbon(main, lambda t: 4.2 - 3.1 * t))
+    n = len(main)
+    for k, side, ln, wd in ((.1, -1, 12, 6), (.24, -1, 10.5, 5.4), (.36, -1, 9, 4.6), (.17, 1, 4.8, 3.6), (.6, 1, 5.5, 3.4)):
+        x, y, th = at(main, k * n)
+        ang = th + math.pi - side * .85
+        parts.append(leaf(x, y, ang, ln, wd, bend=side * 1.1))
+    return parts
+
+
+def mirror_x(d, w):
+    import re
+    toks = re.findall(r'[A-Za-z]|-?\d*\.?\d+', d)
+    out, idx, cmd = [], 0, ''
+    # このスクリプトのパスは M/Q/Z と a（円）だけ。M/Q は絶対座標の組、a は相対
+    i = 0
+    while i < len(toks):
+        t = toks[i]
+        if t.isalpha():
+            cmd = t
+            out.append(t)
+            i += 1
+            continue
+        if cmd in 'MQ':
+            out += [f(w - float(toks[i])), toks[i + 1]]
+            i += 2
+        elif cmd == 'a':
+            rx, ry, rot, la, sw, dx, dy = toks[i:i + 7]
+            out += [rx, ry, rot, la, str(1 - int(sw)), f(-float(dx)), dy]
+            i += 7
+        else:
+            out.append(t)
+            i += 1
+    s = ''
+    for tok in out:
+        s += tok if tok.isalpha() else (' ' if s and not s[-1].isalpha() else '') + tok
+    return s
+
+
+def center_svg_body():
+    left = center_left()
+    right = [mirror_x(d, 192) for d in left]
+    fan = [leaf(96, 16, -math.pi / 2 + a, ln, wd, bend=b) for a, ln, wd, b in
+           ((0, 13.5, 7, 0), (.55, 11, 5.6, .8), (-.55, 12.5, 6, -.8), (1.1, 9, 4.6, .9), (-1.1, 9, 4.6, -.9))]
+    return ''.join(left + right + fan) + bead(96, 16, 3)
+
+
+def ornament(w, h, body, transform=''):
+    """黒い縁取り（後ろの線を隠す）→ 白い本体の順に重ねる"""
+    g = f'<g transform="{transform}">' if transform else '<g>'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+            f'<defs><path id="o" d="{body}"/></defs>{g}'
+            f'<use href="#o" fill="#000" stroke="#000" stroke-width="5" stroke-linejoin="round"/>'
+            f'<use href="#o" fill="{INK}" fill-opacity=".88"/></g></svg>')
+
+
+BOX[:] = [1e9, 1e9, -1e9, -1e9]
+CORNER = corner_svg()
+CORNER_BOX = BOX[:]
+S = 128
+TL = ornament(S, S, CORNER)
+TR = ornament(S, S, CORNER, f'translate({S} 0) scale(-1 1)')
+BL = ornament(S, S, CORNER, f'translate(0 {S}) scale(1 -1)')
+BR = ornament(S, S, CORNER, f'translate({S} {S}) scale(-1 -1)')
+BOX[:] = [1e9, 1e9, -1e9, -1e9]
+CENTER = center_svg_body()
+CENTER_BOX = BOX[:]
+CT = ornament(192, 32, CENTER)
+CB = ornament(192, 32, CENTER, 'translate(0 32) scale(1 -1)')
+CL = ornament(32, 192, CENTER, 'translate(0 192) rotate(-90)')
+CR = ornament(32, 192, CENTER, 'translate(32 0) rotate(90)')
+
+# ---------------- 縁（border-image） ----------------
+L = 96
+sprig = ''.join(bead(x, 13, 1.5) for x in (8, 24, 40, 56, 72, 88))
+edge = (f'<g id="e"><path d="M0 23H{L}V26.5H0Z{sprig}" fill="{INK}" fill-opacity=".88"/>'
+        f'<path d="M0 29.4H{L}M0 13H{L}" fill="none" stroke="{INK}" stroke-opacity=".88" stroke-width="1.2"/></g>')
+corner = (f'<g id="c"><path d="M23 23H32V26.5H26.5V32H23Z" fill="{INK}" fill-opacity=".88"/>'
+          f'<path d="M32 29.4H29.4V32M32 13H13V32" fill="none" stroke="{INK}" stroke-opacity=".88" stroke-width="1.2"/></g>')
+W = L + 64
+uses = (f'<use href="#c"/><use href="#c" transform="translate({W} 0) scale(-1 1)"/>'
+        f'<use href="#c" transform="translate(0 {W}) scale(1 -1)"/><use href="#c" transform="translate({W} {W}) scale(-1 -1)"/>'
+        f'<use href="#e" transform="translate(32 0)"/><use href="#e" transform="translate({W - 32} {W}) rotate(180)"/>'
+        f'<use href="#e" transform="translate(0 {W - 32}) rotate(-90)"/><use href="#e" transform="translate({W} 32) rotate(90)"/>')
+FRAME = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{W}" viewBox="0 0 {W} {W}">'
+         f'<defs>{edge}{corner}</defs>{uses}</svg>')
+
+ARTS = (('frame', FRAME), ('tl', TL), ('tr', TR), ('bl', BL), ('br', BR), ('ct', CT), ('cb', CB), ('cl', CL), ('cr', CR))
+
+
+def css_url(s):
+    return 'url("data:image/svg+xml,' + s.replace('"', "'").replace('#', '%23').replace('<', '%3C').replace('>', '%3E') + '")'
+
+
+if __name__ == '__main__':
+    if len(sys.argv) > 1:
+        os.makedirs(sys.argv[1], exist_ok=True)
+        for name, s in ARTS:
+            open(os.path.join(sys.argv[1], name + '.svg'), 'w').write(s)
+    for name, s in ARTS:
+        print(f'  --of-{name}: {css_url(s)};')
+    print('corner', [round(v, 1) for v in CORNER_BOX], 'center', [round(v, 1) for v in CENTER_BOX], file=sys.stderr)

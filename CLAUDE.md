@@ -78,7 +78,7 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
 - 書体: システムのゴシック系（`-apple-system`, Hiragino Sans）で統一。明朝やWebフォントは使わない。
 - グラデーション、影、ぼかし、色付きのアクセントは使わない。
 - 一覧の写真は白い線の額縁に入れる。チェックボックスなども四角で揃える。
-- 全画面表示の写真は、ツタと草だけで描いた額縁（白黒のペン画）に入れる。ツタは 3 種類（とがった葉・ハート形の葉・向かい合う丸い葉）を重ねている。最初は The Secret of Weepstone 風の石積みにしたが、ユーザーの希望でレンガをやめて植物だけにした。絵は `.claude/scripts/plant_frame.py` が出す CSS 変数（SVG の data URI）を `style.css` の `plant-frame:start` 〜 `end` の間に貼る（画像ファイルは増やさない）。四辺を一周するツタは `.slide::before` の `border-image`、四隅の茂みと草むらは `.slide::after` の背景で、写真には重ねない。写真との間に少し黒い余白をあけ、拡大中は消す。位置と大きさは写真の実際の表示範囲から `frameSlide()` で計算する。疑似要素には `* { box-sizing }` が効かないので `box-sizing: border-box` を書く。
+- 全画面表示の写真は、唐草（アカンサス風の渦巻きと炎形の葉）の装飾フレーム（白黒）に入れる。内側に太線と細線の二重線（**角は開かずに閉じる**のがユーザーの希望）、四隅と各辺の中央に唐草。参考画像の丸写しにしない。これまでに石積み → ツタと草 → 現在の唐草と変えてきた。絵は `.claude/scripts/ornate_frame.py` が出す CSS 変数（SVG の data URI）を `style.css` の `ornate-frame:start` 〜 `end` の間に貼る（画像ファイルは増やさない）。二重線の縁は `.slide::before` の `border-image`、唐草は `.slide::after` の背景で、帯の中だけに描き写真には重ねない（飾りには黒い縁取りを付けて、後ろの線を隠す）。辺が短いときは辺の中央の飾りを省く（`fr-nw` / `fr-nh`）。写真との間に少し黒い余白をあけ、拡大中は消す。位置と大きさは写真の実際の表示範囲から `frameSlide()` で計算する。疑似要素には `* { box-sizing }` が効かないので `box-sizing: border-box` を書く。
 - ロゴ: 額縁にとまり、光るもの（自分のお宝）を飾っているカラス（`index.html` の `#crow`）。
 - 文言は短く、操作した結果がわかる言葉にする（例: ボタン「追加」→ 通知「追加しました」）。
 
