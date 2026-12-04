@@ -126,6 +126,7 @@ manifest.webmanifest   PWA manifest
 icons/                 Icons (192 / 512 / apple-touch-icon)
 .nojekyll              Disables Jekyll on GitHub Pages
 README.ja.md           This README in Japanese
+LICENSE                MIT License
 ```
 
 ### Data format (IndexedDB `gallery`)
@@ -135,3 +136,7 @@ README.ja.md           This README in Japanese
 | `meta` | `{ id, sig, added, date, tags, memo }` for the grid (`date` is the capture time, `memo` is the photo's note) |
 | `thumbs` | `{ id, blob }` thumbnail (JPEG, 400px on the short side) |
 | `photos` | `{ id, blob, name }` original image |
+
+## License
+
+[MIT](LICENSE). You may use, modify and redistribute it; keep the copyright notice and license text.
