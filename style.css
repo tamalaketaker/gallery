@@ -15,6 +15,11 @@
   --gap: 14px;
   --frame: 1px;         /* 額縁の線 */
   --matw: 5px;          /* 額縁と写真の余白 */
+  /* チェック（一覧の選択・タグのメニューで共通）: 額縁と同じ二重線の四角、四隅から小さな葉。
+     チェックは筆の払いのように太く降りて細く伸び上がり、先から葉が出る。描き直しは .claude/scripts/checkbox.py */
+  --chk-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='4.2' y='4.2' width='19.6' height='19.6' fill='rgba(0,0,0,.45)' stroke='%23ECEAE4' stroke-width='1.6'/%3E%3Crect x='7.5' y='7.5' width='13' height='13' fill='none' stroke='%23ECEAE4' stroke-width='1'/%3E%3Cg fill='%23ECEAE4'%3E%3Cpath transform='rotate(0 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3Cpath transform='rotate(90 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3Cpath transform='rotate(180 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3Cpath transform='rotate(270 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3C/g%3E%3C/svg%3E");
+  --chk-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='4.2' y='4.2' width='19.6' height='19.6' fill='rgba(0,0,0,.45)' stroke='%23ECEAE4' stroke-width='1.6'/%3E%3Crect x='7.5' y='7.5' width='13' height='13' fill='none' stroke='%23ECEAE4' stroke-width='1'/%3E%3Cg fill='%23ECEAE4'%3E%3Cpath transform='rotate(0 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3Cpath transform='rotate(90 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3Cpath transform='rotate(180 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3Cpath transform='rotate(270 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3C/g%3E%3Cpath d='M7.34 13.43 7.59 13.84 7.84 14.25 8.09 14.68 8.34 15.12 8.59 15.58 8.85 16.05 9.10 16.54 9.35 17.04 9.61 17.56 9.87 18.09 10.13 18.64 10.39 19.20 10.65 19.78 10.92 20.38 13.48 18.82 13.07 18.29 12.65 17.78 12.23 17.28 11.82 16.80 11.41 16.33 11.01 15.89 10.60 15.46 10.20 15.05 9.80 14.66 9.41 14.28 9.01 13.92 8.62 13.59 8.24 13.27 7.86 12.97ZM13.60 20.15 13.96 19.00 14.35 17.91 14.77 16.84 15.23 15.81 15.72 14.80 16.25 13.81 16.82 12.86 17.42 11.93 18.06 11.02 18.74 10.15 19.46 9.30 20.21 8.48 21.01 7.68 21.85 6.91 21.35 6.29 20.40 6.95 19.47 7.65 18.57 8.39 17.70 9.17 16.86 9.99 16.05 10.85 15.28 11.74 14.54 12.68 13.83 13.65 13.15 14.66 12.51 15.71 11.90 16.79 11.33 17.92 10.80 19.05ZM21.24 6.96 21.91 7.18 22.51 7.18 23.06 7.05 23.57 6.80 24.02 6.45 24.41 6.01 24.74 5.50 25.03 4.93 25.28 4.31 25.49 3.65 25.68 2.96 25.86 2.24 25.74 2.16 25.12 2.55 24.52 2.90 23.95 3.23 23.41 3.53 22.93 3.83 22.49 4.14 22.12 4.46 21.81 4.80 21.56 5.19 21.37 5.64 21.23 6.15 21.16 6.84ZM17.65 10.60 18.04 9.93 18.29 9.34 18.46 8.80 18.56 8.28 18.61 7.77 18.62 7.26 18.60 6.73 18.59 6.19 18.60 5.62 18.64 5.02 18.56 4.98 18.08 5.36 17.63 5.80 17.24 6.29 16.92 6.84 16.69 7.43 16.58 8.06 16.59 8.71 16.74 9.36 17.04 10.00 17.55 10.60Z' fill='black' stroke='black' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M7.34 13.43 7.59 13.84 7.84 14.25 8.09 14.68 8.34 15.12 8.59 15.58 8.85 16.05 9.10 16.54 9.35 17.04 9.61 17.56 9.87 18.09 10.13 18.64 10.39 19.20 10.65 19.78 10.92 20.38 13.48 18.82 13.07 18.29 12.65 17.78 12.23 17.28 11.82 16.80 11.41 16.33 11.01 15.89 10.60 15.46 10.20 15.05 9.80 14.66 9.41 14.28 9.01 13.92 8.62 13.59 8.24 13.27 7.86 12.97Z' fill='%23ECEAE4'/%3E%3Cpath d='M13.60 20.15 13.96 19.00 14.35 17.91 14.77 16.84 15.23 15.81 15.72 14.80 16.25 13.81 16.82 12.86 17.42 11.93 18.06 11.02 18.74 10.15 19.46 9.30 20.21 8.48 21.01 7.68 21.85 6.91 21.35 6.29 20.40 6.95 19.47 7.65 18.57 8.39 17.70 9.17 16.86 9.99 16.05 10.85 15.28 11.74 14.54 12.68 13.83 13.65 13.15 14.66 12.51 15.71 11.90 16.79 11.33 17.92 10.80 19.05Z' fill='%23ECEAE4'/%3E%3Cpath d='M21.24 6.96 21.91 7.18 22.51 7.18 23.06 7.05 23.57 6.80 24.02 6.45 24.41 6.01 24.74 5.50 25.03 4.93 25.28 4.31 25.49 3.65 25.68 2.96 25.86 2.24 25.74 2.16 25.12 2.55 24.52 2.90 23.95 3.23 23.41 3.53 22.93 3.83 22.49 4.14 22.12 4.46 21.81 4.80 21.56 5.19 21.37 5.64 21.23 6.15 21.16 6.84Z' fill='%23ECEAE4'/%3E%3Cpath d='M17.65 10.60 18.04 9.93 18.29 9.34 18.46 8.80 18.56 8.28 18.61 7.77 18.62 7.26 18.60 6.73 18.59 6.19 18.60 5.62 18.64 5.02 18.56 4.98 18.08 5.36 17.63 5.80 17.24 6.29 16.92 6.84 16.69 7.43 16.58 8.06 16.59 8.71 16.74 9.36 17.04 10.00 17.55 10.60Z' fill='%23ECEAE4'/%3E%3C/svg%3E");
+  --chk-some: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='4.2' y='4.2' width='19.6' height='19.6' fill='rgba(0,0,0,.45)' stroke='%23ECEAE4' stroke-width='1.6'/%3E%3Crect x='7.5' y='7.5' width='13' height='13' fill='none' stroke='%23ECEAE4' stroke-width='1'/%3E%3Cg fill='%23ECEAE4'%3E%3Cpath transform='rotate(0 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3Cpath transform='rotate(90 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3Cpath transform='rotate(180 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3Cpath transform='rotate(270 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3C/g%3E%3Crect x='10.5' y='13.2' width='7' height='1.6' fill='%23ECEAE4'/%3E%3C/svg%3E");
   --wf: 30px;           /* 画面全体の額縁の帯の幅 */
   --pad: calc(20px + var(--wf)); /* 画面端の余白（額縁の内側から） */
 
@@ -217,8 +222,7 @@ body::after {
 }
 .cell:active img { opacity: .7; }
 
-/* 選択: 額縁が太くなり、角にチェック。チェックも額縁と同じ二重線の四角で、四隅から小さな葉が外へ伸びる。
-   選ぶと内側の四角が白く埋まる */
+/* 選択: 額縁が太くなり、角にチェック（--chk-*） */
 body.selecting .cell::after {
   content: "";
   position: absolute;
@@ -226,11 +230,11 @@ body.selecting .cell::after {
   right: calc(var(--matw) + 3px);
   bottom: calc(var(--matw) + 3px);
   width: 28px; height: 28px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='4.2' y='4.2' width='19.6' height='19.6' fill='rgba(0,0,0,.45)' stroke='%23ECEAE4' stroke-width='1.6'/%3E%3Crect x='7.5' y='7.5' width='13' height='13' fill='none' stroke='%23ECEAE4' stroke-width='1'/%3E%3Cg fill='%23ECEAE4'%3E%3Cpath transform='rotate(0 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3Cpath transform='rotate(90 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3Cpath transform='rotate(180 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3Cpath transform='rotate(270 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3C/g%3E%3C/svg%3E") center / 100% no-repeat;
+  background: var(--chk-off) center / 100% no-repeat;
 }
 body.selecting .cell.sel { border-width: 3px; padding: calc(var(--matw) - 2px); }
 body.selecting .cell.sel img { opacity: .55; }
-body.selecting .cell.sel::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='4.2' y='4.2' width='19.6' height='19.6' fill='rgba(0,0,0,.45)' stroke='%23ECEAE4' stroke-width='1.6'/%3E%3Crect x='7' y='7' width='14' height='14' fill='%23ECEAE4'/%3E%3Cpath d='M10 14.2l2.8 2.8 5.4-6.2' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='square'/%3E%3Cg fill='%23ECEAE4'%3E%3Cpath transform='rotate(0 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3Cpath transform='rotate(90 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3Cpath transform='rotate(180 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3Cpath transform='rotate(270 14 14)' d='M4.2 4.2Q1.6 3.4 .8 .8Q3.4 1.6 4.2 4.2Z'/%3E%3C/g%3E%3C/svg%3E"); }
+body.selecting .cell.sel::after { background-image: var(--chk-on); }
 
 .nomatch { color: var(--graphite); padding: 14vh 0; text-align: center; }
 
@@ -374,12 +378,10 @@ body.selecting .cell.sel::after { background-image: url("data:image/svg+xml,%3Cs
 }
 .tagopt span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tagopt:active { background: rgba(236, 234, 228, .08); }
-/* チェックも額縁と同じ四角 */
-.tagopt i { width: 16px; height: 16px; border: var(--frame) solid var(--mat); flex: none; }
-.tagopt.on i {
-  background: var(--mat) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='square'/%3E%3C/svg%3E") center / 13px no-repeat;
-}
-.tagopt.some i { background: linear-gradient(var(--mat), var(--mat)) center / 8px 1.5px no-repeat; }
+/* チェックは一覧の選択と同じ絵（--chk-*）。some は選んだ写真の一部だけに付いているタグ */
+.tagopt i { width: 24px; height: 24px; margin: -4px -2px -4px -4px; flex: none; background: var(--chk-off) center / 100% no-repeat; }
+.tagopt.on i { background-image: var(--chk-on); }
+.tagopt.some i { background-image: var(--chk-some); }
 .tagopt.editing i { display: none; }
 .tagsearch {
   display: block;
