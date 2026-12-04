@@ -78,7 +78,7 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
 - 書体: システムのゴシック系（`-apple-system`, Hiragino Sans）で統一。明朝やWebフォントは使わない。
 - グラデーション、影、ぼかし、色付きのアクセントは使わない。
 - 一覧の写真は白い線の額縁に入れる。チェックボックスなども四角で揃える。
-- 全画面表示の写真は、石積みのダンジョン風の額縁（白黒のペン画）に入れる。ユーザーの希望で、Steam の The Secret of Weepstone の雰囲気を参考にしたオリジナルの絵。絵は `.claude/scripts/dungeon_frame.py` で作った SVG を、`style.css` の `.slide::after` の `border-image` に data URI で入れている（画像ファイルは増やさない）。写真との間に少し黒い余白をあけ、拡大中は消す。位置と大きさは写真の実際の表示範囲から `frameSlide()` で計算する。疑似要素には `* { box-sizing }` が効かないので `box-sizing: border-box` を書く。
+- 全画面表示の写真は、ボロボロの石積みにツタと雑草が生えたダンジョン風の額縁（白黒のペン画）に入れる。ユーザーの希望で、Steam の The Secret of Weepstone の雰囲気を参考にしたオリジナルの絵。絵は `.claude/scripts/dungeon_frame.py` が出す CSS 変数（SVG の data URI）を `style.css` の `dungeon-frame:start` 〜 `end` の間に貼る（画像ファイルは増やさない）。石の縁は `.slide::before` の `border-image`、植物は `.slide::after` の背景で、写真には重ねない。写真との間に少し黒い余白をあけ、拡大中は消す。位置と大きさは写真の実際の表示範囲から `frameSlide()` で計算する。疑似要素には `* { box-sizing }` が効かないので `box-sizing: border-box` を書く。
 - ロゴ: 額縁にとまり、光るもの（自分のお宝）を飾っているカラス（`index.html` の `#crow`）。
 - 文言は短く、操作した結果がわかる言葉にする（例: ボタン「追加」→ 通知「追加しました」）。
 

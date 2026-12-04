@@ -287,7 +287,7 @@ def check(p, name, files):
     page.screenshot(path=f'{OUT}/{slug}-2-viewer.png')
     # 全画面の額縁: 画面からはみ出さず、写真をちょうど囲んでいるか
     fr = page.evaluate("""() => {
-      const s = document.querySelectorAll('.slide')[1], im = s.firstElementChild, a = getComputedStyle(s, '::after');
+      const s = document.querySelectorAll('.slide')[1], im = s.firstElementChild, a = getComputedStyle(s, '::before');
       if (!s.classList.contains('framed')) return 'no-frame';
       const k = Math.min(im.clientWidth / im.naturalWidth, im.clientHeight / im.naturalHeight);
       const pw = im.naturalWidth * k, ph = im.naturalHeight * k;
