@@ -1147,6 +1147,7 @@
   function toggleInfo() {
     if (infoOpen) flushMemo();
     infoOpen = !infoOpen;
+    if (infoOpen && !vtagMenu.hidden) setVtagMenu(false); // Exif を開くときはタグメニューを閉じる
     updateInfo();
   }
   infoBtn.addEventListener('click', toggleInfo);
@@ -1222,7 +1223,9 @@
     $('#vtagAdd')?.classList.toggle('open', open);
   }
   vtags.addEventListener('click', (e) => {
-    if (e.target.closest('#vtagAdd')) setVtagMenu(vtagMenu.hidden);
+    if (!e.target.closest('#vtagAdd')) return;
+    if (infoOpen) { toggleInfo(); setVtagMenu(true); return; } // Exif を開いていたら閉じて、タグメニューを出す
+    setVtagMenu(vtagMenu.hidden);
   });
   vtagMenu.addEventListener('click', (e) => onTagMenuClick(vtagMenu, e, async (t, forceOn) => {
     const id = ids[index];
