@@ -32,6 +32,8 @@
       tagRenamed: (a, b) => `#${a} を #${b} に変えました`,
       tagEditHint: 'タグ名をタップで名前を変更',
       moreTags: (n) => `ほか${n}個を表示`,
+      tagSearch: 'タグを検索',
+      noTagMatch: '見つかりません',
       lessTags: '閉じる',
       edit: '編集',
       done: '完了',
@@ -123,6 +125,8 @@
       tagRenamed: (a, b) => `Renamed #${a} to #${b}`,
       tagEditHint: 'Tap a tag to rename it',
       moreTags: (n) => `Show ${n} more`,
+      tagSearch: 'Search tags',
+      noTagMatch: 'No matching tags',
       lessTags: 'Show less',
       edit: 'Edit',
       done: 'Done',
@@ -652,9 +656,19 @@
   }
 
   // タグメニュー（選択モード・全画面で共通）: タグ一覧 + 新しいタグ + 編集
+  const TAG_SEARCH_MIN = 8; // タグがこの数以上あれば、メニューの上に検索欄を出す
   function fillTagMenu(menu, stateOf) {
     const editing = menu.dataset.edit === '1';
     menu.replaceChildren();
+    if (TAGS.length >= TAG_SEARCH_MIN) {
+      const q = document.createElement('input');
+      q.type = 'search';
+      q.className = 'tagsearch';
+      q.placeholder = T('tagSearch');
+      q.value = menu.dataset.q || '';
+      q.setAttribute('autocomplete', 'off');
+      menu.appendChild(q);
+    }
     for (const t of TAGS) {
       const b = document.createElement('button');
       b.className = 'tagopt ' + (editing ? 'editing' : stateOf(t));
@@ -669,6 +683,11 @@
       p.className = 'tagnone';
       p.textContent = T('noTags');
       menu.appendChild(p);
+    } else {
+      const p = document.createElement('p');
+      p.className = 'tagnone tagnomatch';
+      p.textContent = T('noTagMatch');
+      menu.appendChild(p);
     }
     const foot = document.createElement('div');
     foot.className = 'tagfoot';
@@ -677,6 +696,26 @@
     foot.lastChild.textContent = T(editing ? 'done' : 'edit');
     if (editing) foot.firstChild.hidden = true;
     menu.appendChild(foot);
+    filterTagMenu(menu);
+  }
+  // 検索欄の文字を含むタグだけ表示（描き直さずに隠すだけなので、入力中のキーボードは閉じない）
+  function filterTagMenu(menu) {
+    const q = (menu.dataset.q || '').trim().toLowerCase();
+    let shown = 0;
+    for (const b of menu.querySelectorAll('.tagopt')) {
+      const hit = !q || b.dataset.tag.toLowerCase().includes(q);
+      b.hidden = !hit;
+      if (hit) shown++;
+    }
+    const none = menu.querySelector('.tagnomatch');
+    if (none) none.hidden = shown > 0 || !TAGS.length;
+  }
+  for (const m of [$('#tagMenu'), $('#vtagMenu')]) {
+    m.addEventListener('input', (e) => {
+      if (!e.target.classList.contains('tagsearch')) return;
+      m.dataset.q = e.target.value;
+      filterTagMenu(m);
+    });
   }
   // メニュー内のクリック: toggle(t, forceOn) でタグを付け外し、rerender() で描き直す
   async function onTagMenuClick(menu, e, toggle, rerender) {
@@ -820,6 +859,7 @@
   tagSelBtn.addEventListener('click', () => {
     tagMenu.hidden = !tagMenu.hidden;
     tagMenu.dataset.edit = '';
+    tagMenu.dataset.q = '';
     if (!tagMenu.hidden) renderTagMenu();
   });
   tagMenu.addEventListener('click', (e) => onTagMenuClick(tagMenu, e, async (t, forceOn) => {
@@ -1094,7 +1134,7 @@
     }
     const wraps = new Set([T('fileName'), T('location')]); // 長くなる項目だけ折り返す
     html += `<dl class="i-rows">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd${wraps.has(k) ? ' class="wrap"' : ''}>${esc(v)}</dd>`).join('')}</dl>`;
-    infoPanel.innerHTML = html;
+    $('#infoBody').innerHTML = html; // 外枠（#info）は飾りを載せるので、中身だけ入れ替えてスクロールさせる
     const ta = $('#memo');
     ta.value = memoOf(it.id);
     ta.dataset.id = it.id;
@@ -1219,6 +1259,7 @@
   function setVtagMenu(open) {
     vtagMenu.hidden = !open;
     vtagMenu.dataset.edit = '';
+    vtagMenu.dataset.q = '';
     if (open) renderVtagMenu();
     $('#vtagAdd')?.classList.toggle('open', open);
   }

@@ -380,6 +380,19 @@ def check(p, name, files):
         page.screenshot(path=f'{OUT}/{slug}-5e-alltags.png')
         page.click('#tagcloud [data-act="less"]'); page.wait_for_timeout(300)
         if page.locator('#tagcloud .tag[data-tag]').count() != 10: problems.append('「閉じる」でたたまれない')
+        # タグが多いときは、全画面のタグメニューに検索欄が出て、絞り込める
+        page.locator('.cell').first.tap(); page.wait_for_selector('#viewer:not([hidden])'); page.wait_for_timeout(400)
+        page.click('#vtagAdd'); page.wait_for_timeout(300)
+        if not page.is_visible('#vtagMenu .tagsearch'): problems.append('タグが多いのに検索欄が出ない')
+        else:
+            page.fill('#vtagMenu .tagsearch', 't1'); page.wait_for_timeout(200)
+            n = page.locator('#vtagMenu .tagopt:visible').count()
+            if n != 2: problems.append(f'タグの検索で絞り込めない（t1 → {n} 件）')
+            page.screenshot(path=f'{OUT}/{slug}-5f-tagsearch.png')
+            page.fill('#vtagMenu .tagsearch', 'zzz'); page.wait_for_timeout(200)
+            if not page.is_visible('#vtagMenu .tagnomatch'): problems.append('検索で見つからないときの表示が出ない')
+            page.press('#vtagMenu .tagsearch', 'Escape')
+        page.click('#closeBtn'); page.wait_for_timeout(500)
         page.evaluate("localStorage.setItem('tagList', JSON.stringify(['鳥']))")
         page.reload(); page.wait_for_selector('.cell'); page.wait_for_timeout(400)
 
