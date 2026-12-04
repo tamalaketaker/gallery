@@ -125,7 +125,7 @@ svg { width: 18px; height: 18px; flex: none; }
 /* ================= 一覧 ================= */
 #grid { padding: 0 calc(var(--sr) + var(--pad)) calc(var(--sb) + var(--wf) + 40px) calc(var(--sl) + var(--pad)); }
 /* ツールバーが縮んだときも、最後の写真が下の黒い帯に隠れないように */
-@supports (height: 1svh) { #grid { padding-bottom: calc(var(--sb) + var(--wf) + 40px + 100lvh - 100svh); } }
+@supports (height: 1svh) { #grid { padding-bottom: calc(var(--sb) + var(--wf) + 40px + 100lvh - var(--vh, 100svh)); } }
 .day { padding-top: 30px; }
 .day h2 {
   margin: 0 0 14px;
@@ -196,8 +196,8 @@ body::before, body::after {
   transform: translateZ(0); /* 独立した層にして、スクロール中に描き直さない */
 }
 /* Safari はスクロールでツールバーが縮み、画面の高さが変わる。下端に合わせると下の枠だけがかくつくので、
-   どちらも上端に合わせ、高さを固定する（svh: ツールバーが出ているときの高さ / lvh: 縮んだときの高さ）。
-   黒はセーフエリア（ホームバーの帯）とツールバーが縮んで広がった分まで塗り、額縁の外に写真が見えないようにする */
+   どちらも上端に合わせ、額縁の高さは高さの変化が止まってから app.js が --vh で合わせる。
+   黒は縮んだときの高さ（lvh）とセーフエリア（ホームバーの帯）まで塗り、額縁の外に写真が見えないようにする */
 body::before {
   top: 0; right: 0; left: 0;
   height: 100vh;
@@ -205,11 +205,11 @@ body::before {
   border-style: solid;
   border-color: var(--wall);
   border-width: calc(var(--st) + var(--wf)) calc(var(--sr) + var(--wf)) calc(var(--sb) + var(--wf)) calc(var(--sl) + var(--wf));
-  border-bottom-width: calc(100lvh - 100svh + var(--sb) + var(--wf));
+  border-bottom-width: calc(100lvh - var(--vh, 100svh) + var(--sb) + var(--wf));
 }
 body::after {
   height: calc(100vh - var(--st) - var(--sb));
-  height: calc(100svh - var(--st) - var(--sb));
+  height: calc(var(--vh, 100svh) - var(--st) - var(--sb));
   border: var(--wf) solid transparent;
   border-image: var(--of-frame) 32 round;
   --wc: calc(var(--wf) * 4);
