@@ -91,6 +91,7 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
 - ブランチ名にバージョン番号は付けない。バージョンは公開した時点の `main` に Git のタグ（`v1.0` など）や GitHub の Releases で付ける。
 - 公開は `main` へのプルリクエストをユーザーがマージして行う。マージ後、GitHub Pages が自動で再公開する（Actions の「pages build and deployment」）。
   - マージ用ページ: `https://github.com/tamalaketaker/gallery/compare/main...dev`
+- README のスクリーンショットは `docs/`（JPEG、幅 1600px 程度。Safari の画面の枠やタブは切り落とす）。アプリ本体ではないので Service Worker のキャッシュには入れない。
 - 機能を変えたら `README.md`（英語・GitHub で最初に表示される）と `README.ja.md`（日本語）の両方を更新する。
 
 ## 動作確認
