@@ -249,9 +249,15 @@ CR = ornament(32, 192, CENTER, 'translate(32 0) rotate(90)')
 
 # ---------------- 縁（border-image） ----------------
 L = 96
-sprig = ''.join(bead(x, 13, 1.5) for x in (8, 24, 40, 56, 72, 88))
+# 外側の細い線は、ゆるく波打つツタにして、山と谷から交互に小さな葉を出す（96 で一周して継ぎ目なくつながる）
+vine = [(x, 13 + 2.2 * math.sin(2 * math.pi * x / 32)) for x in range(0, L + 1, 2)]
+sprig = ribbon(vine, lambda t: 1.3)
+for x in (8, 24, 40, 56, 72, 88):
+    y = 13 + 2.2 * math.sin(2 * math.pi * x / 32)
+    up = y < 13  # 山（外側）からは外へ、谷（内側）からは内へ、進む向きに傾けて出す
+    sprig += leaf(x - 1, y, -.8 if up else .8, 7.5, 3.8, bend=-.7 if up else .7)
 edge = (f'<g id="e"><path d="M0 23H{L}V26.5H0Z{sprig}" fill="{INK}" fill-opacity=".88"/>'
-        f'<path d="M0 29.4H{L}M0 13H{L}" fill="none" stroke="{INK}" stroke-opacity=".88" stroke-width="1.2"/></g>')
+        f'<path d="M0 29.4H{L}" fill="none" stroke="{INK}" stroke-opacity=".88" stroke-width="1.2"/></g>')
 corner = (f'<g id="c"><path d="M23 23H32V26.5H26.5V32H23Z" fill="{INK}" fill-opacity=".88"/>'
           f'<path d="M32 29.4H29.4V32M32 13H13V32" fill="none" stroke="{INK}" stroke-opacity=".88" stroke-width="1.2"/></g>')
 W = L + 64
