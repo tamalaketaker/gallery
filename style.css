@@ -349,12 +349,29 @@ body.selecting .cell.sel::after {
   top: 0;
   width: 100%;
   height: 100%;
-  padding: calc(var(--st) + 64px) calc(var(--sr) + 12px) calc(var(--sb) + 76px) calc(var(--sl) + 12px);
+  /* 額縁の余白（--vmat）と線（1px）の分だけ内側に写真を置く */
+  --fm: calc(var(--vmat, 0px) + var(--frame));
+  padding: calc(var(--st) + 72px + var(--fm)) calc(var(--sr) + 12px + var(--fm)) calc(var(--sb) + 84px + var(--fm)) calc(var(--sl) + 12px + var(--fm));
 }
 .slide:nth-child(1) { left: -100%; }
 .slide:nth-child(2) { left: 0; }
 .slide:nth-child(3) { left: 100%; }
 .slide img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+/* 全画面の額縁: 写真のまわりに黒い余白（--vmat）と、一覧より控えめな細い線。位置と大きさは app.js が計算 */
+.slide::after {
+  content: "";
+  position: absolute;
+  left: var(--fx, 50%);
+  top: var(--fy, 50%);
+  width: var(--fw, 0);
+  height: var(--fh, 0);
+  transform: translate(-50%, -50%);
+  border: var(--frame) solid rgba(236, 234, 228, .4);
+  pointer-events: none;
+  opacity: 0;
+}
+.slide.framed::after { opacity: 1; }
+#viewer.zoomed .slide::after { opacity: 0; transition: opacity .2s; }
 .slide img:not([src]) { visibility: hidden; }
 
 #vbar, #vfoot { position: absolute; left: 0; right: 0; display: flex; align-items: center; }
@@ -485,7 +502,7 @@ body.selecting .cell.sel::after {
   .day h2 { font-size: 16px; margin-bottom: 10px; }
   body.selecting .cell::after { width: 18px; height: 18px; right: calc(var(--matw) + 4px); bottom: calc(var(--matw) + 4px); }
   #tagMenu, #moreMenu { top: calc(var(--st) + 52px); right: calc(var(--sr) + 10px); }
-  .slide { padding-top: calc(var(--st) + 56px); padding-bottom: calc(var(--sb) + 72px); }
+  .slide { padding-top: calc(var(--st) + 62px + var(--fm)); padding-bottom: calc(var(--sb) + 78px + var(--fm)); }
   .btn.round { width: 40px; height: 40px; }
   #vtitle { max-width: calc(100% - 190px); }
   #vdate { font-size: 14px; }
