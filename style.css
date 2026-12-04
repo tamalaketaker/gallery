@@ -350,40 +350,32 @@ body.selecting .cell.sel::after {
   width: 100%;
   height: 100%;
   /* 額縁の余白（--vmat）と線（1px）の分だけ内側に写真を置く */
-  --fm: calc(var(--vmat, 0px) + var(--frame) + 5px); /* 余白 + 内側の線 + 外側の線までの間 */
+  --fm: calc(var(--vmat, 0px) + var(--fb, 0px)); /* 余白 + 石の縁 */
   padding: calc(var(--st) + 72px + var(--fm)) calc(var(--sr) + 12px + var(--fm)) calc(var(--sb) + 84px + var(--fm)) calc(var(--sl) + 12px + var(--fm));
 }
 .slide:nth-child(1) { left: -100%; }
 .slide:nth-child(2) { left: 0; }
 .slide:nth-child(3) { left: 100%; }
 .slide img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-/* 全画面の額縁（外から順に）: 太めの線 → 細い線（二重の縁）→ 黒い余白（--vmat）→ 写真に沿う細い線。
-   色はモノクロで、写真より目立たない明るさにする。写真の表示範囲（--pw/--ph と中心 --fx/--fy）は app.js が計算 */
-.slide::before, .slide::after {
+/* 全画面の額縁: 石積みのダンジョン風のペン画（白黒）。写真のまわりに少し黒い余白（--vmat）をあけて、
+   幅 --fb の石の縁を border-image で描く。絵は .claude/scripts/dungeon_frame.py で作った SVG。
+   写真の表示範囲（--pw/--ph と中心 --fx/--fy）は app.js が計算 */
+.slide::after {
   content: "";
   position: absolute;
   left: var(--fx, 50%);
   top: var(--fy, 50%);
+  width: calc(var(--pw, 0px) + 2 * var(--vmat, 0px) + 2 * var(--fb, 0px));
+  height: calc(var(--ph, 0px) + 2 * var(--vmat, 0px) + 2 * var(--fb, 0px));
   transform: translate(-50%, -50%);
+  box-sizing: border-box; /* 疑似要素は * の指定に含まれない */
+  border: var(--fb, 0px) solid transparent;
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160' fill='none' stroke='%23ECEAE4' stroke-linecap='round' stroke-linejoin='round' opacity='.72'%3E%3Cdefs%3E%3Cg id='e'%3E%3Cpath d='M0 1.2H96M0 30.4H96' stroke-width='1'/%3E%3Cpath d='M0.6 2.9 10.5 2.8 20 3.1 19.6 9.2 19.6 15.1 10 14.8 0.7 15.5 0.5 9ZM21.3 2.8 29.2 2.8 36.7 3.3 36.7 9.1 37 15.3 29.2 15.4 20.8 15.3 20.9 8.8ZM37.8 2.8 49.3 3.4 60.9 3 61.1 9.2 60.8 15.5 49.8 15 38.3 15.2 38.5 9.4ZM62.3 2.8 68.6 2.9 74.9 3.6 74.9 9.6 74.6 15.3 68.9 15.5 62.1 15.1 62.2 9.5ZM76.5 3.6 85.7 3.3 94.8 3.4 95.3 9.6 95.5 15 85.6 15.4 75.8 15.2 75.9 8.9ZM8.7 16.4 19.2 16.5 29.4 16.6 28.7 22.4 28.8 28.1 18.9 28.4 9.2 28.8 9.2 22.4ZM29.9 16.3 40.4 16.4 51 16.7 50.8 22.1 50.9 28.3 40.7 28.8 30.4 28.4 30.3 22.7ZM52.2 16.9 58.5 16.8 64.1 16.5 63.9 22.5 63.9 28.1 58.5 28.3 51.8 28.5 51.8 22.6ZM64.8 16.5 74.2 16.9 84.1 16.3 83.8 22.4 83.9 28.1 74.9 28.8 65.2 28.4 64.8 22.1ZM96 28.4 90.4 28.5 84.8 28.7 85.2 22.9 85.4 16.6 90.8 16.6 96 16.6M0 16.6 3.9 16.6 7.9 16.7 8.1 22.7 7.5 28.2 3.8 28.7 0 28.4' stroke-width='1.05'/%3E%3Cpath d='M15.6 14L18.8 10.8M13.2 14L18.8 8.4M10.8 14L18.8 6M32.6 14L35.8 10.8M30.2 14L35.8 8.4M27.8 14L35.8 6M56.6 14L59.8 10.8M54.2 14L59.8 8.4M70.6 14L73.8 10.8M90.8 14L94 10.8M24.6 27.2L27.8 24M46.6 27.2L49.8 24M59.6 27.2L62.8 24M57.2 27.2L62.8 21.6M54.8 27.2L62.8 19.2M79.6 27.2L82.8 24M77.2 27.2L82.8 21.6M3.4 27.2L6.6 24' stroke-width='.65' opacity='.5'/%3E%3Cpath d='M27 5.5l1.6 2.8-.8 2.2M44 19l2 2.6-.6 2.4 1.4 1.6M80 6.4l-1.2 2.6 1 1.8' stroke-width='.65' opacity='.7'/%3E%3Cpath d='M12 8h.01M55 7h.01M69 11h.01M20 23h.01M40 25h.01M73 21h.01M90 9h.01' stroke-width='.9' opacity='.55'/%3E%3C/g%3E%3Cg id='c'%3E%3Cpath d='M1.2 32V1.2H32M30.4 32V30.4H32' stroke-width='1'/%3E%3Cpath d='M3.6 3.3 15.5 3.4 28.1 3.6 28.5 15.6 28.8 27.9 15.4 28.3 3.1 28.3 3.8 15.9Z' stroke-width='1.1'/%3E%3Cpath d='M15.8 8.6 23 15.8 15.8 23 8.6 15.8Z' stroke-width='.95'/%3E%3Ccircle cx='15.8' cy='15.8' r='1.7' stroke-width='.9'/%3E%3Cpath d='M23.9 27.1L27.1 23.9M21.5 27.1L27.1 21.5M19.1 27.1L27.1 19.1M16.7 27.1L27.1 16.7' stroke-width='.65' opacity='.5'/%3E%3Cpath d='M6.6 6.6h.01M25 6.6h.01M6.6 25h.01' stroke-width='1.2' opacity='.7'/%3E%3C/g%3E%3C/defs%3E%3Cuse href='%23c'/%3E%3Cuse href='%23c' transform='translate(160 0) scale(-1 1)'/%3E%3Cuse href='%23c' transform='translate(0 160) scale(1 -1)'/%3E%3Cuse href='%23c' transform='translate(160 160) scale(-1 -1)'/%3E%3Cuse href='%23e' transform='translate(32 0)'/%3E%3Cuse href='%23e' transform='translate(128 160) rotate(180)'/%3E%3Cuse href='%23e' transform='translate(0 128) rotate(-90)'/%3E%3Cuse href='%23e' transform='translate(160 32) rotate(90)'/%3E%3C/svg%3E") 32 round;
   pointer-events: none;
   opacity: 0;
 }
-/* 写真に沿う細い線（マットの切り口） */
-.slide::before {
-  width: calc(var(--pw, 0px) + 10px);
-  height: calc(var(--ph, 0px) + 10px);
-  border: var(--frame) solid rgba(236, 234, 228, .18);
-}
-/* 二重の縁: 内側の細い線（border）と、少し離した外側の太めの線（outline） */
-.slide::after {
-  width: calc(var(--pw, 0px) + 2 * var(--vmat, 0px) + 2px);
-  height: calc(var(--ph, 0px) + 2 * var(--vmat, 0px) + 2px);
-  border: var(--frame) solid rgba(236, 234, 228, .5);
-  outline: 2px solid rgba(236, 234, 228, .28);
-  outline-offset: 3px;
-}
-.slide.framed::before, .slide.framed::after { opacity: 1; }
-#viewer.zoomed .slide::before, #viewer.zoomed .slide::after { opacity: 0; transition: opacity .2s; }
+.slide.framed::after { opacity: 1; }
+#viewer.zoomed .slide::after { opacity: 0; transition: opacity .2s; }
 .slide img:not([src]) { visibility: hidden; }
 
 #vbar, #vfoot { position: absolute; left: 0; right: 0; display: flex; align-items: center; }

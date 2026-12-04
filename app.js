@@ -830,7 +830,7 @@
   const fullUrls = new Map(); // id -> objectURL (前後3枚分のみ保持)
   const slides = () => track.children; // [prev, cur, next]
 
-  // 全画面の額縁: 写真の実際の表示範囲に合わせて、余白と線を描く（線は CSS の .slide::before / ::after）
+  // 全画面の額縁: 写真の実際の表示範囲に合わせて、石の縁を描く（絵は CSS の .slide::after）
   let vmat = 0;
   function frameSlide(slide) {
     const img = slide.firstElementChild;
@@ -846,8 +846,11 @@
     slide.classList.add('framed');
   }
   function frameAll() {
-    vmat = Math.round(Math.min(26, Math.max(12, Math.min(innerWidth, innerHeight) * 0.026)));
+    const short = Math.min(innerWidth, innerHeight);
+    vmat = Math.round(Math.min(10, Math.max(5, short * 0.008)));
+    const fb = Math.round(Math.min(32, Math.max(18, short * 0.028))); // 石の縁の幅
     viewer.style.setProperty('--vmat', `${vmat}px`);
+    viewer.style.setProperty('--fb', `${fb}px`);
     for (const sl of slides()) frameSlide(sl);
   }
   for (const sl of slides()) {
