@@ -830,7 +830,7 @@
   const fullUrls = new Map(); // id -> objectURL (前後3枚分のみ保持)
   const slides = () => track.children; // [prev, cur, next]
 
-  // 全画面の額縁: 写真の実際の表示範囲に合わせて、石の縁と植物を描く（絵は CSS の .slide::before / ::after）
+  // 全画面の額縁: 写真の実際の表示範囲に合わせて、ツタと草を描く（絵は CSS の .slide::before / ::after）
   let vmat = 0;
   function frameSlide(slide) {
     const img = slide.firstElementChild;
