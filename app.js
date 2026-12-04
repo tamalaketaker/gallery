@@ -830,6 +830,33 @@
   const fullUrls = new Map(); // id -> objectURL (前後3枚分のみ保持)
   const slides = () => track.children; // [prev, cur, next]
 
+  // 全画面の額縁: 写真の実際の表示範囲に合わせて、余白と細い線を描く（線は CSS の .slide::after）
+  let vmat = 0;
+  function frameSlide(slide) {
+    const img = slide.firstElementChild;
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const cw = img.clientWidth, ch = img.clientHeight;
+    if (!img.getAttribute('src') || !iw || !ih || !cw || !ch) { slide.classList.remove('framed'); return; }
+    const s = Math.min(cw / iw, ch / ih);
+    const st = slide.style;
+    st.setProperty('--fw', `${Math.round(iw * s) + 2 * vmat + 2}px`);
+    st.setProperty('--fh', `${Math.round(ih * s) + 2 * vmat + 2}px`);
+    st.setProperty('--fx', `${img.offsetLeft + cw / 2}px`);
+    st.setProperty('--fy', `${img.offsetTop + ch / 2}px`);
+    slide.classList.add('framed');
+  }
+  function frameAll() {
+    vmat = Math.round(Math.min(22, Math.max(10, Math.min(innerWidth, innerHeight) * 0.022)));
+    viewer.style.setProperty('--vmat', `${vmat}px`);
+    for (const sl of slides()) frameSlide(sl);
+  }
+  for (const sl of slides()) {
+    const img = sl.firstElementChild;
+    img.addEventListener('load', () => frameSlide(sl));
+    img.addEventListener('error', () => sl.classList.remove('framed'));
+  }
+  addEventListener('resize', () => { if (!viewer.hidden) frameAll(); });
+
   // 画像をデコードしてから表示する（表示中に描き替わってチラつかないように）
   async function showImg(img, id, url) {
     if (img.getAttribute('src') === url) return;
@@ -844,11 +871,11 @@
     const id = ids[i];
     if (img.dataset.id === String(id) && id !== undefined) return; // 同じ写真なら触らない
     img.dataset.id = id ?? '';
-    if (id === undefined) { img.removeAttribute('src'); return; }
+    if (id === undefined) { img.removeAttribute('src'); slide.classList.remove('framed'); return; }
     let url = fullUrls.get(id);
     if (!url) {
       const t = thumbUrls.get(id); // まずサムネイルを仮表示
-      if (t) img.src = t; else img.removeAttribute('src');
+      if (t) img.src = t; else { img.removeAttribute('src'); slide.classList.remove('framed'); }
       const blob = await getBlob('photos', id).catch(() => null);
       if (!blob || img.dataset.id !== String(id)) return;
       url = fullUrls.get(id) || URL.createObjectURL(blob);
@@ -1056,6 +1083,7 @@
     infoOpen = false;
     document.body.classList.add('noscroll');
     setTrack(0, 0, false);
+    frameAll();
     renderViewer();
   }
 
