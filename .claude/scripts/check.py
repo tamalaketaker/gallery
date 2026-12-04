@@ -390,6 +390,15 @@ def check(p, name, files):
             if r[0] < 0 or r[1] > r[2]: problems.append(f'選択モードのタグメニューが画面からはみ出している {r}')
             if r[3] != 2: problems.append(f'タグメニューが 2 列になっていない（列 {r[3]}）')
             page.screenshot(path=f'{OUT}/{slug}-5g-seltagmenu.png')
+            # Checkboxes use the frame-style artwork (--chk-*): selected and unselected cells differ, tag options show it too
+            c = page.evaluate("""(() => {
+              const bg = (el) => getComputedStyle(el, '::after').backgroundImage;
+              const sel = document.querySelector('.cell.sel'), un = document.querySelector('.cell:not(.sel)');
+              const opt = document.querySelector('#tagMenu .tagopt i');
+              return [bg(sel), bg(un), opt ? getComputedStyle(opt).backgroundImage : ''];
+            })()""")
+            if 'svg' not in c[0] or 'svg' not in c[1] or c[0] == c[1]: problems.append('Selection checkbox artwork is missing')
+            if 'svg' not in c[2]: problems.append('Tag menu checkbox artwork is missing')
             page.click('#tagSelBtn'); page.wait_for_timeout(200)
         page.click('#selectBtn'); page.wait_for_timeout(300)
         # タグが多いときは、全画面のタグメニューに検索欄が出て、絞り込める
