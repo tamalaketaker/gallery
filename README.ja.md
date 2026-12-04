@@ -2,7 +2,8 @@
 
 [English](README.md) | 日本語
 
-iPad / iPhone 向けの軽量な写真ギャラリー Web アプリです。
+iPad / iPhone 向けの、写真を外に出さない軽量な写真ギャラリーです。
+**写真は端末の外へ一切送りません。** アップロードもアカウントも、追跡も広告もなく、オフラインでも動きます。
 HTML / CSS / JavaScript のみ（フレームワーク・外部ライブラリ・ビルド不要）。
 
 公開 URL: https://tamalaketaker.github.io/gallery/
@@ -12,9 +13,9 @@ HTML / CSS / JavaScript のみ（フレームワーク・外部ライブラリ�
 写真を全画面で開くと、渦巻く葉の装飾フレームに入ります。
 飾りはすべて SVG で描いています（画像ファイルや Web フォントは使いません）。
 
-![一覧: 月ごとに並んだ額縁入りの写真と、上にタグ](docs/grid.jpg)
+<p align="center"><img src="docs/grid.jpg" width="720" alt="一覧: 月ごとに並んだ額縁入りの写真と、上にタグ"></p>
 
-![全画面表示: 装飾フレームに入った写真と、Exif の窓](docs/viewer.jpg)
+<p align="center"><img src="docs/viewer.jpg" width="720" alt="全画面表示: 装飾フレームに入った写真と、Exif の窓"></p>
 
 ## 対応環境
 
@@ -97,32 +98,6 @@ Safari で公開 URL を開き、共有ボタン →「ホーム画面に追加�
 
 新しい版を公開すると、次に開いたときに自動で切り替わります（必要なら 1 回自動で再読み込みします）。
 すぐに反映されない場合は、アプリを一度閉じて開き直すか、Safari でリロードしてください。
-
-## 開発の流れ
-
-1. 作業用ブランチで変更し、push
-2. `main` へのプルリクエストを作成してマージ
-3. `main` の更新で GitHub Pages が自動で再公開（Actions の「pages build and deployment」が ✅ になれば完了）
-
-GitHub Pages の設定: **Settings → Pages** で Source を「Deploy from a branch」、Branch を `main` / `/ (root)`。
-すべて相対パスなので、サブパス（`/gallery/`）でもそのまま動作します。
-
-### 変更時の注意
-
-アプリのファイルを変更したら、`sw.js` の `CACHE` の値を上げてください（例: `gallery-v11` → `gallery-v12`）。
-古いキャッシュが確実に入れ替わります。
-
-Service Worker はネットワーク優先です。オンライン時は常に最新のファイルを取得し、
-キャッシュはオフライン時だけ使います（ファイル同士の版ずれを防ぐため）。
-
-画面の文言は `app.js` 冒頭の `STR`（`ja` / `en`）にまとめています。文言を足すときは両方の言語に追加してください。
-
-### ローカルで試す
-
-```sh
-python3 -m http.server 8000
-# http://localhost:8000/ を開く
-```
 
 ## ファイル構成
 

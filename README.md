@@ -2,7 +2,8 @@
 
 English | [日本語](README.ja.md)
 
-A lightweight photo gallery web app for iPad and iPhone.
+A lightweight photo gallery for iPad and iPhone that keeps your photos private.
+**Your photos never leave your device** — no uploads, no account, no tracking, no ads, and it works offline.
 Plain HTML / CSS / JavaScript only — no framework, no external libraries, no build step.
 
 Live: https://tamalaketaker.github.io/gallery/
@@ -12,9 +13,9 @@ Each photo sits in a double-line frame with small corner fittings, the whole scr
 acanthus border, and a photo opened full screen gets an ornate frame of scrolling leaves.
 All ornaments are drawn as inline SVG — no image files, no web fonts.
 
-![The photo grid: framed thumbnails grouped by month, with tags along the top](docs/grid.jpg)
+<p align="center"><img src="docs/grid.jpg" width="720" alt="The photo grid: framed thumbnails grouped by month, with tags along the top"></p>
 
-![A photo opened full screen in the ornate frame, with the Exif panel open](docs/viewer.jpg)
+<p align="center"><img src="docs/viewer.jpg" width="720" alt="A photo opened full screen in the ornate frame, with the Exif panel open"></p>
 
 ## Supported devices
 
@@ -97,32 +98,6 @@ Open the live URL in Safari, then tap Share → "Add to Home Screen".
 
 When a new version is published, it is picked up the next time you open the app (it may reload once automatically).
 If it doesn't show up right away, close and reopen the app, or reload in Safari.
-
-## Development
-
-1. Make changes on a working branch and push
-2. Open a pull request to `main` and merge it
-3. GitHub Pages republishes from `main` automatically (done when the "pages build and deployment" action is ✅)
-
-GitHub Pages settings: **Settings → Pages**, Source "Deploy from a branch", Branch `main` / `/ (root)`.
-All paths are relative, so it works under a sub-path (`/gallery/`) as is.
-
-### When changing files
-
-After changing any app file, bump `CACHE` in `sw.js` (e.g. `gallery-v11` → `gallery-v12`)
-so old caches are replaced reliably.
-
-The service worker is network-first: when online it always fetches the latest files,
-and the cache is used only offline (to avoid mixing file versions).
-
-UI text lives in `STR` (`ja` / `en`) at the top of `app.js`. When adding text, add both languages.
-
-### Run locally
-
-```sh
-python3 -m http.server 8000
-# open http://localhost:8000/
-```
 
 ## Files
 
