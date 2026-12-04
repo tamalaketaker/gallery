@@ -7,6 +7,11 @@ Plain HTML / CSS / JavaScript only — no framework, no external libraries, no b
 
 Live: https://tamalaketaker.github.io/gallery/
 
+The look is a night-time gallery hung with white frames: a black room, and color only in your photos.
+Each photo sits in a double-line frame with small corner fittings, the whole screen is framed in a thin
+acanthus border, and a photo opened full screen gets an ornate frame of scrolling leaves.
+All ornaments are drawn as inline SVG — no image files, no web fonts.
+
 ## Supported devices
 
 | | |
