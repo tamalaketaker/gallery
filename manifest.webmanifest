@@ -1,8 +1,8 @@
 {
-  "name": "Gallery",
-  "short_name": "Gallery",
+  "name": "NightFrame — Photo Gallery",
+  "short_name": "NightFrame",
   "description": "A lightweight photo gallery that keeps your photos on your device",
-  "lang": "ja",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

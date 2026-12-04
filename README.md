@@ -1,8 +1,8 @@
-# Gallery
+# NightFrame
 
 English | [日本語](README.ja.md)
 
-A lightweight photo gallery for iPad and iPhone that keeps your photos private.
+A lightweight photo gallery for iPad and iPhone that keeps your photos private. The app is available in **English and Japanese**.
 **Your photos never leave your device** — no uploads, no account, no tracking, no ads, and it works offline.
 To use the same gallery on your iPad and iPhone, save a backup to iCloud Drive and import it on the other device.
 Plain HTML / CSS / JavaScript only — no framework, no external libraries, no build step.
