@@ -36,17 +36,18 @@ def smooth(points):
 
 
 def leaf(x, y, ang, s):
-    """ツタの葉（3 つに分かれた形）。上向きが基準。中は黒で塗って後ろを隠す"""
-    pts = [(0, 0), (-.5 * s, -.3 * s), (-.62 * s, -.62 * s), (-.3 * s, -.62 * s), (0, -1.05 * s),
-           (.3 * s, -.62 * s), (.62 * s, -.62 * s), (.5 * s, -.3 * s)]
+    """葉（先のとがった楕円形）。上向きが基準。白く塗り、葉脈は黒い線（中央の脈と左右 2 対）"""
+    w = .4 * s * random.uniform(.9, 1.1)
     c, sn = math.cos(ang), math.sin(ang)
-    rot = [(x + px * c - py * sn + J(.25), y + px * sn + py * c + J(.25)) for px, py in pts]
-    d = f'M{f(rot[0][0])} {f(rot[0][1])}'
-    for i in range(1, len(rot) + 1):
-        a, b = rot[i - 1], rot[i % len(rot)]
-        d += f'Q{f(a[0])} {f(a[1])} {f((a[0] + b[0]) / 2)} {f((a[1] + b[1]) / 2)}'
-    vein = f'M{f(x)} {f(y)}L{f(x + .8 * s * sn)} {f(y - .8 * s * c)}'
-    return d + 'Z', vein
+    R = lambda px, py: (x + px * c - py * sn, y + px * sn + py * c)
+    p = lambda px, py: '{} {}'.format(*map(f, R(px, py)))
+    tip = (J(.06 * s), -s)
+    d = (f'M{p(0, 0)}C{p(-w * .9, -.12 * s)} {p(-w * 1.05, -.62 * s)} {p(*tip)}'
+         f'C{p(w * 1.05, -.62 * s)} {p(w * .9, -.12 * s)} {p(0, 0)}Z')
+    vein = f'M{p(0, -.08 * s)}L{p(tip[0] * .8, -.86 * s)}'
+    for t in (.3, .52):
+        vein += f'M{p(0, -t * s)}L{p(-.27 * s, -(t + .14) * s)}M{p(0, -t * s)}L{p(.27 * s, -(t + .14) * s)}'
+    return d, vein
 
 
 def leaf_at(points, i, side, s, lean=.45):
@@ -99,9 +100,9 @@ def svg(w, h, body, opacity=.85):
 def layers(stems, leaves, veins, extra='', fills=''):
     return (f'<path d="{stems}" fill="none" stroke-width="1.5"/>'
             f'<path d="{extra}" fill="none" stroke-width="1.1"/>'
-            f'<path d="{leaves}" fill="#000" stroke-width="1.3"/>'
+            f'<path d="{leaves}" fill="#ECEAE4" fill-opacity=".72" stroke-width="1.2"/>'
             f'<path d="{fills}" fill="#000" stroke-width="1.1"/>'
-            f'<path d="{veins}" fill="none" stroke-width=".9" opacity=".75"/>')
+            f'<path d="{veins}" fill="none" stroke="#000" stroke-width="1"/>')
 
 
 # ---------------- 四辺を一周するツタ（border-image） ----------------
@@ -114,29 +115,29 @@ def wave(amp, phase, k=2, n=48):
     return [(L * i / n, 16 + amp * math.sin(2 * math.pi * k * i / n + phase)) for i in range(n + 1)]
 
 
-main = wave(4.2, 0)
-thin = wave(3.2, math.pi)  # 逆位相の細い茎（絡み合う）
+main = wave(3, 0)
+thin = wave(2.4, math.pi)  # 逆位相の細い茎（絡み合う）
 leaves, veins = [], []
-for i, side, s in ((5, 1, 9.5), (11, -1, 8.5), (17, 1, 9), (23, -1, 10), (29, 1, 8.5), (35, -1, 9.5), (41, 1, 8)):
+for i, side, s in ((5, 1, 12.5), (13, -1, 11.5), (21, 1, 12), (29, -1, 12.5), (37, 1, 11.5)):
     d, v = leaf_at(main, i, side, s)
     leaves.append(d)
     veins.append(v)
-for i, side, s in ((8, -1, 6), (26, 1, 6.5), (38, -1, 5.5)):
+for i, side, s in ((9, 1, 8), (33, -1, 8.5), (42, -1, 7.5)):
     d, v = leaf_at(thin, i, side, s)
     leaves.append(d)
     veins.append(v)
-extra = curl(47, 8.5, 2.6) + curl(70, 24, 2.4, cw=-1)
+extra = curl(52, 9, 2.4) + curl(87, 23, 2.2, cw=-1)
 edge = (f'<g id="e"><path d="{smooth(main)}" fill="none" stroke-width="1.5"/>'
         f'<path d="{smooth(thin)}" fill="none" stroke-width="1.1"/>'
         f'<path d="{extra}" fill="none" stroke-width="1"/>'
-        f'<path d="{"".join(leaves)}" fill="#000" stroke-width="1.3"/>'
-        f'<path d="{"".join(veins)}" fill="none" stroke-width=".9" opacity=".75"/></g>')
+        f'<path d="{"".join(leaves)}" fill="#ECEAE4" fill-opacity=".72" stroke-width="1.2"/>'
+        f'<path d="{"".join(veins)}" fill="none" stroke="#000" stroke-width="1"/></g>')
 # 角: 上の辺の茎 (32,16) と左の辺の茎 (16,32) を、ひとまわりする弧でつなぐ。葉と実を添える
-c_leaf, c_vein = leaf(21.5, 21.5, -math.pi / 4, 9.5)  # 弧の中ほどから角の方へ
+c_leaf, c_vein = leaf(21.5, 21.5, -math.pi / 4, 11.5)  # 弧の中ほどから角の方へ
 corner = (f'<g id="c"><path d="M32 16C22 16 16 22 16 32" fill="none" stroke-width="1.5"/>'
           f'<path d="M32 16C24 15 17 20 15.5 26" fill="none" stroke-width="1.1"/>'
-          f'<path d="{c_leaf}" fill="#000" stroke-width="1.3"/>'
-          f'<path d="{c_vein}" fill="none" stroke-width=".9" opacity=".75"/>'
+          f'<path d="{c_leaf}" fill="#ECEAE4" fill-opacity=".72" stroke-width="1.2"/>'
+          f'<path d="{c_vein}" fill="none" stroke="#000" stroke-width="1"/>'
           f'<path d="{berries(26.5, 26.5, 3, 1.1)}" fill="#000" stroke-width="1"/></g>')
 W = L + 64
 uses = (f'<use href="#c"/><use href="#c" transform="translate({W} 0) scale(-1 1)"/>'
@@ -177,13 +178,13 @@ def bush(seed, wu, hu, runs, extra_fn=None):
 
 
 IVY1 = bush(3, 7, 5, [
-    (8, 12, 200, 14, 13, 3.5, .3, (9, 12.5)),
-    (12, 8, 14, 150, 9, 3, 1.4, (8.5, 11.5)),
-    (40, 20, 120, 10, 7, 2.5, 2.2, (6.5, 8.5)),
+    (20, 15, 200, 14, 10, 3, .3, (11, 14)),
+    (15, 20, 14, 150, 7, 2.5, 1.4, (10.5, 13.5)),
+    (40, 20, 120, 10, 6, 2, 2.2, (8.5, 10.5)),
 ], lambda: (curl(150, 26, 3) + curl(26, 96, 3, cw=-1), berries(60, 26, 3, 1.4) + berries(22, 60, 3, 1.4)))
 IVY2 = bush(8, 3, 6, [
-    (80, 184, 82, 24, 10, 3, .8, (8.5, 11.5)),
-    (84, 182, 20, 178, 4, 2.5, 2, (8, 10)),
+    (80, 172, 82, 24, 8, 2.5, .8, (10.5, 13.5)),
+    (76, 177, 20, 178, 4, 2, 2, (10, 12)),
 ], lambda: (curl(74, 60, 3), berries(76, 150, 3, 1.4)))
 
 
