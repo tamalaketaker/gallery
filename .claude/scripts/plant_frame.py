@@ -1,4 +1,5 @@
 """全画面表示の額縁（ツタと草のペン画、白黒）の SVG を作る。
+ツタは 3 種類を重ねる: とがった葉（明るく塗り、黒い葉脈）、ハート形の葉（濃いグレー）、向かい合う丸い葉（輪郭）。
 
 使い方: python3 .claude/scripts/plant_frame.py
   → style.css の plant-frame:start 〜 end の間に貼る CSS 変数を出力する。
@@ -50,12 +51,59 @@ def leaf(x, y, ang, s):
     return d, vein
 
 
-def leaf_at(points, i, side, s, lean=.45):
+def heart(x, y, ang, s):
+    """ハート形の葉（つるの先の方を向く）。短い葉柄と中央の脈"""
+    c, sn = math.cos(ang), math.sin(ang)
+    R = lambda px, py: (x + px * c - py * sn, y + px * sn + py * c)
+    p = lambda px, py: '{} {}'.format(*map(f, R(px * s, py * s)))
+    n = -.2  # 付け根のくぼみ
+    d = (f'M{p(0, n)}C{p(-.22, 0)} {p(-.72, -.1)} {p(-.62, -.48)}C{p(-.52, -.8)} {p(-.16, -.9)} {p(J(.04), -1)}'
+         f'C{p(.16, -.9)} {p(.52, -.8)} {p(.62, -.48)}C{p(.72, -.1)} {p(.22, 0)} {p(0, n)}Z')
+    vein = f'M{p(0, 0)}L{p(0, n)}M{p(0, n)}L{p(0, -.82)}M{p(0, -.42)}L{p(-.3, -.58)}M{p(0, -.42)}L{p(.3, -.58)}'
+    return d, vein
+
+
+def round_leaf(x, y, ang, s):
+    """小さな丸い葉（輪郭だけ）。短い葉柄の先に付く"""
+    c, sn = math.cos(ang), math.sin(ang)
+    r = s / 2
+    cx, cy = x + .25 * s * sn + r * sn, y - .25 * s * c - r * c
+    k = 7
+    pts = [(cx + math.cos(a) * r * random.uniform(.88, 1.06), cy + math.sin(a) * r * random.uniform(.88, 1.06))
+           for a in [i * 2 * math.pi / k for i in range(k)]]
+    d = f'M{f(pts[0][0])} {f(pts[0][1])}'
+    for i in range(1, k + 1):
+        a, b = pts[i - 1], pts[i % k]
+        d += f'Q{f(a[0])} {f(a[1])} {f((a[0] + b[0]) / 2)} {f((a[1] + b[1]) / 2)}'
+    vein = f'M{f(x)} {f(y)}L{f(x + 1.05 * s * sn)} {f(y - 1.05 * s * c)}'  # 葉柄から葉の中央の脈
+    return d + 'Z', vein
+
+
+def leaf_at(points, i, side, s, lean=.45, shape=None):
     """点列の i 番目に、茎の横（side: 1 / -1）へ葉をつける"""
     (ax, ay), (bx, by) = points[max(0, i - 1)], points[min(len(points) - 1, i + 1)]
     t = math.atan2(by - ay, bx - ax)
     ang = t + side * (math.pi / 2 - lean) + math.pi / 2
-    return leaf(points[i][0], points[i][1], ang + J(.25), s)
+    return (shape or leaf)(points[i][0], points[i][1], ang + J(.25), s)
+
+
+# 葉の種類ごとの描き方（奥から: 丸い葉 → ハート → とがった葉）
+STYLE = {
+    'round': ('fill="#ECEAE4" fill-opacity=".16" stroke-width="1.1"', 'fill="none" stroke-width=".8" opacity=".85"'),
+    'heart': ('fill="#ECEAE4" fill-opacity=".38" stroke-width="1.2"', 'fill="none" stroke-width=".9" opacity=".9"'),
+    'leaf': ('fill="#ECEAE4" fill-opacity=".72" stroke-width="1.2"', 'fill="none" stroke="#000" stroke-width="1"'),
+}
+SHAPE = {'round': round_leaf, 'heart': heart, 'leaf': leaf}
+
+
+def draw(stems, parts):
+    """stems: [(d, 太さ)]、parts: {種類: ([葉], [脈])} を、奥の種類から順に重ねる"""
+    out = ''.join(f'<path d="{d}" fill="none" stroke-width="{w}"/>' for d, w in stems if d)
+    for kind in ('round', 'heart', 'leaf'):
+        if kind in parts and parts[kind][0]:
+            lf, vn = parts[kind]
+            out += f'<path d="{"".join(lf)}" {STYLE[kind][0]}/><path d="{"".join(vn)}" {STYLE[kind][1]}/>'
+    return out
 
 
 def curl(x, y, r, turns=1.4, cw=1):
@@ -97,14 +145,6 @@ def svg(w, h, body, opacity=.85):
             f'stroke="{INK}" stroke-linecap="round" stroke-linejoin="round" opacity="{opacity}">{body}</svg>')
 
 
-def layers(stems, leaves, veins, extra='', fills=''):
-    return (f'<path d="{stems}" fill="none" stroke-width="1.5"/>'
-            f'<path d="{extra}" fill="none" stroke-width="1.1"/>'
-            f'<path d="{leaves}" fill="#ECEAE4" fill-opacity=".72" stroke-width="1.2"/>'
-            f'<path d="{fills}" fill="#000" stroke-width="1.1"/>'
-            f'<path d="{veins}" fill="none" stroke="#000" stroke-width="1"/>')
-
-
 # ---------------- 四辺を一周するツタ（border-image） ----------------
 random.seed(5)
 L = 96
@@ -116,29 +156,36 @@ def wave(amp, phase, k=2, n=48):
 
 
 main = wave(3, 0)
-thin = wave(2.4, math.pi)  # 逆位相の細い茎（絡み合う）
-leaves, veins = [], []
-for i, side, s in ((5, 1, 12.5), (13, -1, 11.5), (21, 1, 12), (29, -1, 12.5), (37, 1, 11.5)):
-    d, v = leaf_at(main, i, side, s)
-    leaves.append(d)
-    veins.append(v)
-for i, side, s in ((9, 1, 8), (33, -1, 8.5), (42, -1, 7.5)):
-    d, v = leaf_at(thin, i, side, s)
-    leaves.append(d)
-    veins.append(v)
-extra = curl(52, 9, 2.4) + curl(87, 23, 2.2, cw=-1)
-edge = (f'<g id="e"><path d="{smooth(main)}" fill="none" stroke-width="1.5"/>'
-        f'<path d="{smooth(thin)}" fill="none" stroke-width="1.1"/>'
-        f'<path d="{extra}" fill="none" stroke-width="1"/>'
-        f'<path d="{"".join(leaves)}" fill="#ECEAE4" fill-opacity=".72" stroke-width="1.2"/>'
-        f'<path d="{"".join(veins)}" fill="none" stroke="#000" stroke-width="1"/></g>')
+thin = wave(2.4, math.pi)              # 逆位相の細い茎（絡み合う）
+heart_v = wave(5.5, math.pi / 2, k=1)   # ハートの葉のつる（ゆったりした波）
+round_v = wave(4.5, 0, k=3)             # 丸い葉のつる（細かい波）
+parts = {'leaf': ([], []), 'heart': ([], []), 'round': ([], [])}
+
+
+def add(kind, pts, specs):
+    for i, side, sz in specs:
+        d, v = leaf_at(pts, i, side, sz, shape=SHAPE[kind])
+        parts[kind][0].append(d)
+        parts[kind][1].append(v)
+
+
+add('leaf', main, ((5, 1, 12.5), (13, -1, 11.5), (21, 1, 12), (29, -1, 12.5), (37, 1, 11.5)))
+add('leaf', thin, ((9, 1, 8), (33, -1, 8.5), (42, -1, 7.5)))
+add('heart', heart_v, ((8, -1, 10.5), (25, 1, 11), (40, -1, 10)))
+# 丸い葉は向かい合って 2 枚ずつ
+add('round', round_v, tuple((i, sd, random.uniform(6.6, 7.6)) for i in (3, 17, 31, 44) for sd in (1, -1)))
+extra = curl(52, 9, 2.4) + curl(87, 23, 2.2, cw=-1) + curl(31, 25, 2, cw=-1)
+edge = ('<g id="e">' + draw([(smooth(round_v), .9), (smooth(heart_v), 1.2), (smooth(main), 1.5), (smooth(thin), 1.1), (extra, 1)], parts)
+        + '</g>')
 # 角: 上の辺の茎 (32,16) と左の辺の茎 (16,32) を、ひとまわりする弧でつなぐ。葉と実を添える
-c_leaf, c_vein = leaf(21.5, 21.5, -math.pi / 4, 11.5)  # 弧の中ほどから角の方へ
-corner = (f'<g id="c"><path d="M32 16C22 16 16 22 16 32" fill="none" stroke-width="1.5"/>'
-          f'<path d="M32 16C24 15 17 20 15.5 26" fill="none" stroke-width="1.1"/>'
-          f'<path d="{c_leaf}" fill="#ECEAE4" fill-opacity=".72" stroke-width="1.2"/>'
-          f'<path d="{c_vein}" fill="none" stroke="#000" stroke-width="1"/>'
-          f'<path d="{berries(26.5, 26.5, 3, 1.1)}" fill="#000" stroke-width="1"/></g>')
+c_parts = {'leaf': [[], []], 'heart': [[], []], 'round': [[], []]}
+for kind, x, y, ang, sz in (('round', 28, 23, -math.pi * .15, 6.5), ('round', 23, 28, -math.pi * .35, 6.5),
+                            ('heart', 25, 18, -math.pi * .05, 9), ('leaf', 21.5, 21.5, -math.pi / 4, 11.5)):
+    d, v = SHAPE[kind](x, y, ang, sz)
+    c_parts[kind][0].append(d)
+    c_parts[kind][1].append(v)
+corner = ('<g id="c">' + draw([('M32 16C22 16 16 22 16 32', 1.5), ('M32 16C24 15 17 20 15.5 26', 1.1)], c_parts)
+          + f'<path d="{berries(27, 27, 3, 1.1)}" fill="#000" stroke-width="1"/></g>')
 W = L + 64
 uses = (f'<use href="#c"/><use href="#c" transform="translate({W} 0) scale(-1 1)"/>'
         f'<use href="#c" transform="translate(0 {W}) scale(1 -1)"/><use href="#c" transform="translate({W} {W}) scale(-1 -1)"/>'
@@ -163,28 +210,35 @@ def path_along(x0, y0, x1, y1, n, amp, phase=0):
 
 def bush(seed, wu, hu, runs, extra_fn=None):
     random.seed(seed)
-    stems, leaves, veins = [], [], []
-    for (x0, y0, x1, y1, n, amp, ph, sz) in runs:
+    stems, parts = [], {'leaf': ([], []), 'heart': ([], []), 'round': ([], [])}
+    for run in runs:
+        (x0, y0, x1, y1, n, amp, ph, sz), kind = run[:8], (run[8] if len(run) > 8 else 'leaf')
         pts = path_along(x0, y0, x1, y1, n, amp, ph)
-        stems.append(smooth(pts))
+        stems.append((smooth(pts), {'leaf': 1.5, 'heart': 1.2, 'round': .9}[kind]))
         side = 1
         for i in range(1, len(pts)):
-            d, v = leaf_at(pts, i, side, random.uniform(*sz))
-            leaves.append(d)
-            veins.append(v)
+            for sd in ((1, -1) if kind == 'round' else (side,)):
+                d, v = leaf_at(pts, i, sd, random.uniform(*sz), shape=SHAPE[kind])
+                parts[kind][0].append(d)
+                parts[kind][1].append(v)
             side = -side
     extra, fills = extra_fn() if extra_fn else ('', '')
-    return svg(wu * 32, hu * 32, layers(''.join(stems), ''.join(leaves), ''.join(veins), extra, fills))
+    stems.append((extra, 1.1))
+    return svg(wu * 32, hu * 32, draw(stems, parts) + f'<path d="{fills}" fill="#000" stroke-width="1.1"/>')
 
 
 IVY1 = bush(3, 7, 5, [
     (20, 15, 200, 14, 10, 3, .3, (11, 14)),
     (15, 20, 14, 150, 7, 2.5, 1.4, (10.5, 13.5)),
     (40, 20, 120, 10, 6, 2, 2.2, (8.5, 10.5)),
+    (10, 22, 170, 22, 8, 3.5, 1, (9.5, 11.5), 'heart'),
+    (24, 10, 20, 120, 5, 3, .4, (6.5, 7.5), 'round'),
 ], lambda: (curl(150, 26, 3) + curl(26, 96, 3, cw=-1), berries(60, 26, 3, 1.4) + berries(22, 60, 3, 1.4)))
 IVY2 = bush(8, 3, 6, [
     (80, 172, 82, 24, 8, 2.5, .8, (10.5, 13.5)),
     (76, 177, 20, 178, 4, 2, 2, (10, 12)),
+    (72, 180, 76, 60, 7, 3.5, 1.8, (9.5, 11.5), 'heart'),
+    (86, 160, 84, 40, 5, 2.5, .2, (6.5, 7.5), 'round'),
 ], lambda: (curl(74, 60, 3), berries(76, 150, 3, 1.4)))
 
 
