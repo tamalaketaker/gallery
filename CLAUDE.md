@@ -87,6 +87,7 @@ GitHub Pages で公開: https://tamalaketaker.github.io/gallery/
 ## 作業の流れ
 
 - 作業ブランチは `dev`。ここで変更してコミット・push する。`main` には直接 push しない。
+- **コミットメッセージは英語で書く**（GitHub のファイル一覧に表示され、見に来る人は主に英語圏）。過去の日本語のメッセージは履歴を書き換えずにそのままにする。
 - ブランチ名にバージョン番号は付けない。バージョンは公開した時点の `main` に Git のタグ（`v1.0` など）や GitHub の Releases で付ける。
 - 公開は `main` へのプルリクエストをユーザーがマージして行う。マージ後、GitHub Pages が自動で再公開する（Actions の「pages build and deployment」）。
   - マージ用ページ: `https://github.com/tamalaketaker/gallery/compare/main...dev`
