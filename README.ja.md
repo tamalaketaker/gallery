@@ -7,6 +7,22 @@ HTML / CSS / JavaScript のみ（フレームワーク・外部ライブラリ�
 
 公開 URL: https://tamalaketaker.github.io/gallery/
 
+## 対応環境
+
+| | |
+| --- | --- |
+| **推奨** | iPadOS / iOS **16.4 以降**の Safari、またはホーム画面に追加したアプリ |
+| **最低** | iPadOS / iOS **15**（iPad Air 2・iPad mini 4・iPad 第 5 世代・すべての iPad Pro、iPhone 6s 以降） |
+| 確認済み | iPad Pro 13 インチ（M4、縦・横）、iPhone 15 Pro（縦・横）、iPhone SE（幅 320px）の画面サイズを、Safari と同じエンジン（WebKit）で確認 |
+
+- 古い版や、動かないことがある機能:
+  - iPadOS / iOS 14 以前: 非対応（CSS の `aspect-ratio` が無いので一覧のレイアウトが崩れるなど）。
+  - 16.4 未満: 「ファイル」アプリで展開→「圧縮」し直したバックアップは読めない（`DecompressionStream` が必要）。アプリで書き出したバックアップは 15 以降で読める。
+  - HEIC の写真: 「写真」から選ぶと自動で JPEG に変換される。「ファイル」から HEIC のまま選んだ写真が表示されるのは iPadOS / iOS 17 以降。
+- iPad / iPhone の Chrome・Edge・Firefox も中身は Safari と同じエンジンなので動くはず。ただし写真はブラウザごとに別々に保存されるので、Safari（またはホーム画面のアプリ）がおすすめ。
+- Android やパソコン: 最近の Chrome・Edge・Safari・Firefox ならおそらく動くが、確認はしていない。レイアウトや操作は iPad / iPhone 向け。
+- 長く使うなら **ホーム画面に追加** がおすすめ。Safari で開くだけのサイトは、しばらく使わないと Safari にデータを消されることがある。
+
 ## 機能
 
 ### 一覧

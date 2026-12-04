@@ -7,6 +7,22 @@ Plain HTML / CSS / JavaScript only — no framework, no external libraries, no b
 
 Live: https://tamalaketaker.github.io/gallery/
 
+## Supported devices
+
+| | |
+| --- | --- |
+| **Recommended** | iPadOS / iOS **16.4 or later**, in Safari or added to the Home Screen |
+| **Minimum** | iPadOS / iOS **15** (iPad Air 2, iPad mini 4, iPad 5th gen, every iPad Pro, iPhone 6s and later) |
+| Checked on | Screen sizes of iPad Pro 13-inch (M4, portrait / landscape), iPhone 15 Pro (portrait / landscape) and iPhone SE (320px wide) in WebKit, the engine behind Safari |
+
+- Older versions or features that may not work:
+  - iPadOS / iOS 14 and earlier: not supported (the grid layout breaks without CSS `aspect-ratio`, among other issues).
+  - Below 16.4: a backup that was unzipped and then re-compressed with **Compress** in the Files app can't be read (needs `DecompressionStream`). Backups exported by the app work on 15 and later.
+  - HEIC photos: picking from the Photos library converts them to JPEG automatically. HEIC files chosen from the Files app are shown only on iPadOS / iOS 17 or later.
+- Chrome / Edge / Firefox on iPad and iPhone use the same engine as Safari, so they should work too. Safari (or the Home Screen app) is still recommended because each browser keeps its own photos.
+- Android and computers: it probably runs in recent Chrome, Edge, Safari and Firefox, but these are not tested and the layout and gestures are made for iPad / iPhone.
+- For long-term use, **add it to the Home Screen**. A site that is only opened in Safari may have its data cleared by Safari if it isn't used for a while.
+
 ## Features
 
 ### Grid
