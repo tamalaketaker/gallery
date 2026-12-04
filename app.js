@@ -1,4 +1,4 @@
-/* Gallery — 軽量 写真ギャラリー
+/* NightFrame — 軽量 写真ギャラリー
  * 写真は IndexedDB にのみ保存。ネットワークへの送信は一切行わない。
  */
 (() => {
@@ -101,7 +101,7 @@
       importing: (d, n) => `バックアップを読み込み中… ${d} / ${n}`,
       imported: (n) => `✓ ${n}枚 読み込みました`,
       merged: (n) => `（登録済みの ${n}枚はタグとメモを統合）`,
-      notBackup: 'Gallery のバックアップファイルではありません',
+      notBackup: 'NightFrame のバックアップファイルではありません',
       repairing: (d, n) => `写真を修復中… ${d} / ${n}`,
       repaired: (n) => `✓ ${n}枚の写真を修復しました`,
       repairLeft: (n) => `${n}枚は修復できませんでした。削除してから、バックアップをもう一度読み込んでください`,
@@ -193,7 +193,7 @@
       importing: (d, n) => `Importing backup… ${d} / ${n}`,
       imported: (n) => `✓ Imported ${n} ${n === 1 ? 'photo' : 'photos'}`,
       merged: (n) => ` (${n} already here — tags and notes merged)`,
-      notBackup: "This file isn't a Gallery backup",
+      notBackup: "This file isn't a NightFrame backup",
       repairing: (d, n) => `Repairing photos… ${d} / ${n}`,
       repaired: (n) => `✓ Repaired ${n} ${n === 1 ? 'photo' : 'photos'}`,
       repairLeft: (n) => `${n} ${n === 1 ? 'photo' : 'photos'} couldn't be repaired. Delete ${n === 1 ? 'it' : 'them'}, then import the backup again`,
@@ -1778,7 +1778,7 @@
         if (th && th.blob) { rec.thumb = `thumbs/${no}.jpg`; entries.push({ name: rec.thumb, data: th.blob }); }
         photos.push(rec);
       }
-      const manifest = { app: 'Gallery', format: BACKUP_FORMAT, exported: new Date().toISOString(), tags: TAGS, photos };
+      const manifest = { app: 'Gallery', /* 互換のため名前を変えても 'Gallery' のまま */ format: BACKUP_FORMAT, exported: new Date().toISOString(), tags: TAGS, photos };
       entries.unshift({ name: 'manifest.json', data: new TextEncoder().encode(JSON.stringify(manifest, null, 1)) });
       const per = new Map(); // ZIP の項目番号 → 写真の番号（進み具合の表示用）
       let k = 0;

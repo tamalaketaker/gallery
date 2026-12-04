@@ -719,13 +719,16 @@ body.selecting .cell.sel::after { background-image: var(--chk-on); }
   #empty h2 { font-size: 28px; }
   .frame-cta { width: 190px; }
 }
+/* iPhone の縦: ロゴはカラスだけにしてボタンの場所を空ける（名前はホーム画面とタブに出る） */
+@media (max-width: 440px) {
+  #title span { display: none; }
+}
 @media (max-width: 360px) {
   /* 幅の狭い iPhone（SE など）は唐草を小さく、間を詰めて 1 行に収める */
   #vtags { column-gap: 8px; }
   #vtags::before, #vtags::after { width: 34px; height: 14px; }
   .vtag.add { padding: 0 10px; }
   .btn { padding: 0 5px; }
-  #title span { display: none; } /* iPhone SE など: ロゴはカラスだけにしてボタンの場所を空ける */
 }
 
 /* 動きを減らす設定を尊重 */

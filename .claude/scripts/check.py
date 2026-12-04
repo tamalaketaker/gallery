@@ -219,7 +219,7 @@ def backup_roundtrip(p, files):
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto(URL); page.wait_for_load_state('networkidle')
     page.set_input_files('#empty .backupInput', bad); page.wait_for_timeout(800)
-    if 'Gallery' not in (page.text_content('#toastText') or '') or page.locator('.cell').count(): problems.append('バックアップでないファイルの案内が出ない')
+    if 'NightFrame' not in (page.text_content('#toastText') or '') or page.locator('.cell').count(): problems.append('バックアップでないファイルの案内が出ない')
     page.set_input_files('#empty .backupInput', zdef)
     try:
         page.wait_for_function("document.querySelectorAll('.cell').length >= 3", timeout=30000)
