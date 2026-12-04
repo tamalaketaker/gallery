@@ -8,7 +8,8 @@
     --of-ct / --of-cb: 上下の辺の中央の飾り（6×1 単位）、--of-cl / --of-cr: 左右の辺の中央（1×6 単位）
     --of-flourish: 全画面の下のタグ（二重線の札）の左右に添える唐草（右は反転して使う）
     --of-crest: 「タグ追加」の札の上下の冠、--of-curl-*: タグのメニューの四隅の渦、--of-spray-*: Exif の窓の四隅の葉、
-    --of-drop: メニューと Exif の上辺の中央の飾り（同じ語彙で、場所ごとに少しずつ変える）
+    --of-drop: メニューの上辺の中央の飾り（同じ語彙で、場所ごとに少しずつ変える）
+    --of-info-top / --of-info-bottom / --of-rosette: Exif の窓の外側の線に組み込む飾り（上下の中央と四隅）
   python3 .claude/scripts/ornate_frame.py <出力フォルダ> で、確認用に SVG ファイルも書き出す。
 
 32 を 1 単位とし、CSS で縁の幅（--fb）に合わせて拡大する。縁の帯は外側から 0〜21 が飾り、23〜26.5 が太線、
@@ -225,12 +226,12 @@ def center_svg_body():
     return ''.join(left + right + fan) + bead(96, 16, 3)
 
 
-def ornament(w, h, body, transform=''):
+def ornament(w, h, body, transform='', halo='#000'):
     """黒い縁取り（後ろの線を隠す）→ 白い本体の順に重ねる"""
     g = f'<g transform="{transform}">' if transform else '<g>'
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
             f'<defs><path id="o" d="{body}"/></defs>{g}'
-            f'<use href="#o" fill="#000" stroke="#000" stroke-width="5" stroke-linejoin="round"/>'
+            f'<use href="#o" fill="{halo}" stroke="{halo}" stroke-width="5" stroke-linejoin="round"/>'
             f'<use href="#o" fill="{INK}" fill-opacity=".88"/></g></svg>')
 
 
@@ -329,9 +330,41 @@ SPRAY = (leaf(2, 2, math.pi / 4, 12, 4.2)                                       
          + bead(2, 2, 1.8))
 SPRAYS = four(plain, 32, SPRAY)
 
+# Exif の窓の外側の線に組み込む飾り（線をまたいで載せ、パネルの色の縁取りで線を切る）
+SHADE = '#1D1D1B'
+
+
+def info_top_body():
+    left = spiral(31, 10, 13, 4.2, 1.4, up=True, west=True, wave=-.8)
+    parts = [ribbon(left, lambda t: 2.4 - 1.7 * t)]
+    x, y, th = at(left, len(left) * .25)
+    parts.append(leaf(x, y, th + math.pi + .9, 6.5, 3.2, bend=-.9))
+    x, y, th = at(left, len(left) * .12)
+    parts.append(leaf(x, y, th + math.pi - .9, 5, 2.6, bend=.9))
+    right = [mirror_x(d, 72) for d in parts]
+    fan = [leaf(36, 11, -math.pi / 2, 9, 5), leaf(36, 11, -math.pi / 2 - .75, 7, 3.6, bend=-.7),
+           leaf(36, 11, -math.pi / 2 + .75, 7, 3.6, bend=.7), leaf(36, 11, math.pi / 2, 6, 3.4)]
+    return ''.join(parts + right + fan) + bead(36, 10.5, 2)
+
+
+def info_bottom_body():
+    left = spiral(22, 6, 9, 3.4, 1.3, up=False, west=True, wave=.6)
+    parts = [ribbon(left, lambda t: 2.2 - 1.6 * t)]
+    x, y, th = at(left, len(left) * .2)
+    parts.append(leaf(x, y, th + math.pi - .9, 5.5, 2.8, bend=.9))
+    right = [mirror_x(d, 52) for d in parts]
+    return ''.join(parts + right) + leaf(26, 6, math.pi / 2, 8, 4.4) + leaf(26, 6, -math.pi / 2, 4.5, 3) + bead(26, 6, 1.9)
+
+
+ROSETTE_BODY = ''.join(leaf(7, 7, math.pi / 4 + k * math.pi / 2, 5.5, 3) for k in range(4)) + bead(7, 7, 1.7)
+INFO_TOP = ornament(72, 20, info_top_body(), halo=SHADE)
+INFO_BOTTOM = ornament(52, 14, info_bottom_body(), halo=SHADE)
+ROSETTE = ornament(14, 14, ROSETTE_BODY, halo=SHADE)
+
 ARTS = (('frame', FRAME), ('tl', TL), ('tr', TR), ('bl', BL), ('br', BR), ('ct', CT), ('cb', CB), ('cl', CL), ('cr', CR), ('flourish', FLOURISH), ('crest', CREST), ('drop', DROP),
         ('curl-tl', CURLS[0]), ('curl-tr', CURLS[1]), ('curl-bl', CURLS[2]), ('curl-br', CURLS[3]),
-        ('spray-tl', SPRAYS[0]), ('spray-tr', SPRAYS[1]), ('spray-bl', SPRAYS[2]), ('spray-br', SPRAYS[3]))
+        ('spray-tl', SPRAYS[0]), ('spray-tr', SPRAYS[1]), ('spray-bl', SPRAYS[2]), ('spray-br', SPRAYS[3]),
+        ('info-top', INFO_TOP), ('info-bottom', INFO_BOTTOM), ('rosette', ROSETTE))
 
 
 def css_url(s):

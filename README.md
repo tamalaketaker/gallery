@@ -43,7 +43,7 @@ Live: https://tamalaketaker.github.io/gallery/
   - Date and time, camera and lens, ISO, focal length (35mm equivalent), aperture, shutter speed, exposure compensation
   - File name, resolution, file size, format, flash, white balance, software, location (latitude, longitude, altitude)
 - **Notes**: write a note for each photo (retouching details, etc.) at the top of the info panel. Saved automatically as you type. Photos with a note get a small mark on ⓘ
-- **Add tag** to add or remove tags on a photo, or create new tags (there are no tags at first — create your own with **New tag**). **Edit** in that menu renames (tap a tag) or deletes tags
+- **Add tag** to add or remove tags on a photo, or create new tags (there are no tags at first — create your own with **New tag**). **Edit** in that menu renames (tap a tag) or deletes tags. With 8 or more tags, a search box at the top of the menu narrows the list
 - 🗑 to delete
 - Trackpad pinch and scroll on iPad / Mac are supported too
 
