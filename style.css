@@ -192,7 +192,13 @@ body::before, body::after {
   z-index: 20;
   pointer-events: none;
 }
-body::before { border: var(--wf) solid var(--wall); }
+/* 黒はセーフエリア（iPad のホームバーの帯など）まで画面の端いっぱいに塗り、額縁の外に写真が見えないようにする */
+body::before {
+  top: 0; right: 0; bottom: 0; left: 0;
+  border-style: solid;
+  border-color: var(--wall);
+  border-width: calc(var(--st) + var(--wf)) calc(var(--sr) + var(--wf)) calc(var(--sb) + var(--wf)) calc(var(--sl) + var(--wf));
+}
 body::after {
   border: var(--wf) solid transparent;
   border-image: var(--of-frame) 32 round;
