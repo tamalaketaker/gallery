@@ -10,6 +10,7 @@
     --of-crest: 「タグ追加」の札の上下の冠、--of-curl-*: タグのメニューの四隅の渦、--of-spray-*: Exif の窓の四隅の葉、
     --of-drop: メニューの上辺の中央の飾り（同じ語彙で、場所ごとに少しずつ変える）
     --of-info-top / --of-info-bottom / --of-rosette: Exif の窓の外側の線に組み込む飾り（上下の中央と四隅）
+    --of-cell-*: 一覧の写真の額縁の四隅の小さな飾り。画面全体の大きな額縁は --of-frame と --of-tl 〜 br を小さく使う
   python3 .claude/scripts/ornate_frame.py <出力フォルダ> で、確認用に SVG ファイルも書き出す。
 
 32 を 1 単位とし、CSS で縁の幅（--fb）に合わせて拡大する。縁の帯は外側から 0〜21 が飾り、23〜26.5 が太線、
@@ -290,9 +291,12 @@ FLOURISH = (f'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="30" vie
 # ---------------- 札・パネルの飾り（同じ唐草の語彙で、場所ごとに少しずつ変える） ----------------
 def plain(w, h, body, transform=''):
     """縁取りなし（パネルの内側に置く飾り）"""
-    g = f'<g transform="{transform}">' if transform else '<g>'
+    tr = f' transform="{transform}"' if transform else ''
+    # 形ごとに別の path にする（1 本にまとめると、重なった所が向きの違いで穴になる）。
+    # 薄さはまとめて付ける（形ごとだと重なった所が濃くなる）
+    paths = ''.join(f'<path d="M{d}"/>' for d in body.split('M') if d)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
-            f'{g}<path d="{body}" fill="{INK}" fill-opacity=".88"/></g></svg>')
+            f'<g fill="{INK}" opacity=".88"{tr}>{paths}</g></svg>')
 
 
 def four(make, w, body):
@@ -361,10 +365,22 @@ INFO_TOP = ornament(72, 20, info_top_body(), halo=SHADE)
 INFO_BOTTOM = ornament(52, 14, info_bottom_body(), halo=SHADE)
 ROSETTE = ornament(14, 14, ROSETTE_BODY, halo=SHADE)
 
+# 一覧の写真の額縁の四隅に付ける金具: 角の線に沿って細くなる L 字と、角の玉、内へ向く小さな葉 1 枚。
+# 線の上（写真との余白）に載せ、写真にはほとんどかからない。一覧では何十枚も並ぶので、全画面より小さく軽く
+def cell_half():
+    bar = [(2 + i, 2 + .015 * i * i / 4) for i in range(0, 23, 2)]
+    return ribbon(bar, lambda t: 4 - 3.2 * t)
+
+
+CELL_CORNER = (cell_half() + mirror_diag(cell_half()) + leaf(3.5, 3.5, math.pi / 4, 7.5, 3.8)
+               + bead(2.8, 2.8, 3))
+CELLS = four(plain, 30, CELL_CORNER)
+
 ARTS = (('frame', FRAME), ('tl', TL), ('tr', TR), ('bl', BL), ('br', BR), ('ct', CT), ('cb', CB), ('cl', CL), ('cr', CR), ('flourish', FLOURISH), ('crest', CREST), ('drop', DROP),
         ('curl-tl', CURLS[0]), ('curl-tr', CURLS[1]), ('curl-bl', CURLS[2]), ('curl-br', CURLS[3]),
         ('spray-tl', SPRAYS[0]), ('spray-tr', SPRAYS[1]), ('spray-bl', SPRAYS[2]), ('spray-br', SPRAYS[3]),
-        ('info-top', INFO_TOP), ('info-bottom', INFO_BOTTOM), ('rosette', ROSETTE))
+        ('info-top', INFO_TOP), ('info-bottom', INFO_BOTTOM), ('rosette', ROSETTE),
+        ('cell-tl', CELLS[0]), ('cell-tr', CELLS[1]), ('cell-bl', CELLS[2]), ('cell-br', CELLS[3]))
 
 
 def css_url(s):
