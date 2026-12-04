@@ -285,6 +285,21 @@ def check(p, name, files):
     pos0 = page.text_content('#vpos')
     if page.is_visible('#info'): problems.append('全画面を開いた直後に情報パネルが表示されている')
     page.screenshot(path=f'{OUT}/{slug}-2-viewer.png')
+    # 全画面の額縁: 画面からはみ出さず、写真をちょうど囲んでいるか
+    fr = page.evaluate("""() => {
+      const s = document.querySelectorAll('.slide')[1], im = s.firstElementChild, a = getComputedStyle(s, '::before');
+      if (!s.classList.contains('framed')) return 'no-frame';
+      const k = Math.min(im.clientWidth / im.naturalWidth, im.clientHeight / im.naturalHeight);
+      const pw = im.naturalWidth * k, ph = im.naturalHeight * k;
+      const bw = parseFloat(a.borderTopWidth), extra = a.boxSizing === 'border-box' ? 0 : 2 * bw;
+      const r = s.getBoundingClientRect(), fw = parseFloat(a.width) + extra, fh = parseFloat(a.height) + extra;
+      const cx = r.left + parseFloat(a.left), cy = r.top + parseFloat(a.top);
+      const inner = fw - 2 * bw;
+      return { out: cx - fw / 2 < 0 || cx + fw / 2 > innerWidth || cy - fh / 2 < 0 || cy + fh / 2 > innerHeight,
+               fit: inner >= pw && inner - pw < 30 };
+    }""")
+    if fr == 'no-frame': problems.append('全画面の額縁が表示されていない')
+    elif fr['out'] or not fr['fit']: problems.append(f'全画面の額縁の位置・大きさがおかしい {fr}')
 
     vw, vh = page.evaluate('[innerWidth, innerHeight]')
     page.evaluate(SWIPE_JS, [vw * 0.8, vh * 0.5, vw * 0.2, vh * 0.5]); page.wait_for_timeout(600)
