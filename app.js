@@ -830,8 +830,8 @@
   const fullUrls = new Map(); // id -> objectURL (前後3枚分のみ保持)
   const slides = () => track.children; // [prev, cur, next]
 
-  // 全画面の額縁: 写真の実際の表示範囲に合わせて、ツタと草を描く（絵は CSS の .slide::before / ::after）
-  let vmat = 0;
+  // 全画面の額縁: 写真の実際の表示範囲に合わせて、唐草の額縁を描く（絵は CSS の .slide::before / ::after）
+  let vmat = 0, fb = 0;
   function frameSlide(slide) {
     const img = slide.firstElementChild;
     const iw = img.naturalWidth, ih = img.naturalHeight;
@@ -843,12 +843,16 @@
     st.setProperty('--ph', `${Math.round(ih * s)}px`);
     st.setProperty('--fx', `${img.offsetLeft + cw / 2}px`);
     st.setProperty('--fy', `${img.offsetTop + ch / 2}px`);
+    // 辺の中央の飾りは、四隅の飾り（4 単位ずつ）とぶつからない長さのときだけ出す
+    const pad = 2 * (vmat + fb);
+    slide.classList.toggle('fr-nw', iw * s + pad < fb * 15);
+    slide.classList.toggle('fr-nh', ih * s + pad < fb * 15);
     slide.classList.add('framed');
   }
   function frameAll() {
     const short = Math.min(innerWidth, innerHeight);
     vmat = Math.round(Math.min(10, Math.max(5, short * 0.008)));
-    const fb = Math.round(Math.min(32, Math.max(18, short * 0.028))); // 石の縁の幅
+    fb = Math.round(Math.min(46, Math.max(22, short * 0.045))); // 額縁の帯の幅
     viewer.style.setProperty('--vmat', `${vmat}px`);
     viewer.style.setProperty('--fb', `${fb}px`);
     for (const sl of slides()) frameSlide(sl);
