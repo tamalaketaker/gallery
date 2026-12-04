@@ -591,7 +591,7 @@
     activeTag = (t && activeTag !== t) ? t : null;
     sortItems();
     render();
-    window.scrollTo({ top: 0 });
+    document.body.scrollTo({ top: 0 }); // スクロールするのは body（style.css の html / body）
   });
 
   async function setTag(idList, tag, on) {
@@ -804,7 +804,7 @@
     applyOrderLabel();
     sortItems();
     render();
-    window.scrollTo({ top: 0 });
+    document.body.scrollTo({ top: 0 }); // スクロールするのは body（style.css の html / body）
   });
 
   /* ================= 選択・削除 ================= */
@@ -997,12 +997,6 @@
     img.addEventListener('error', () => sl.classList.remove('framed'));
   }
   addEventListener('resize', () => { if (!viewer.hidden) frameAll(); });
-  // 一覧の画面全体の額縁の高さ（--vh）。Safari はスクロールでツールバーが縮み、そのあいだ高さが変わり続ける。
-  // 追いかけると下の辺がかくつくので、変化が止まってから 1 回だけ合わせる
-  let vhTimer = 0;
-  const setVh = () => document.documentElement.style.setProperty('--vh', innerHeight + 'px');
-  setVh();
-  addEventListener('resize', () => { clearTimeout(vhTimer); vhTimer = setTimeout(setVh, 120); });
 
   // 画像をデコードしてから表示する（表示中に描き替わってチラつかないように）
   async function showImg(img, id, url) {

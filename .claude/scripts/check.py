@@ -249,7 +249,7 @@ def check(p, name, files):
     page.wait_for_timeout(800)
 
     def overflow(step):
-        sw, iw = page.evaluate('[document.documentElement.scrollWidth, innerWidth]')
+        sw, iw = page.evaluate('[Math.max(document.documentElement.scrollWidth, document.body.scrollWidth), innerWidth]')
         if sw > iw: problems.append(f'{step}: 横にはみ出し scrollWidth={sw} innerWidth={iw}')
         # ヘッダーのタイトルとボタンが重なっていないか
         ov = page.evaluate("""() => {
