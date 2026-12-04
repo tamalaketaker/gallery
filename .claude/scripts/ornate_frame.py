@@ -6,6 +6,7 @@
                 内側に太線と細線の二重線（角は閉じる）、外側に細い線と小さな葉。
     --of-tl / --of-tr / --of-bl / --of-br: 四隅の唐草（4×4 単位）
     --of-ct / --of-cb: 上下の辺の中央の飾り（6×1 単位）、--of-cl / --of-cr: 左右の辺の中央（1×6 単位）
+    --of-flourish: 全画面の下のタグ（二重線の札）の左右に添える唐草（右は反転して使う）
   python3 .claude/scripts/ornate_frame.py <出力フォルダ> で、確認用に SVG ファイルも書き出す。
 
 32 を 1 単位とし、CSS で縁の幅（--fb）に合わせて拡大する。縁の帯は外側から 0〜21 が飾り、23〜26.5 が太線、
@@ -268,7 +269,21 @@ uses = (f'<use href="#c"/><use href="#c" transform="translate({W} 0) scale(-1 1)
 FRAME = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{W}" viewBox="0 0 {W} {W}">'
          f'<defs>{edge}{corner}</defs>{uses}</svg>')
 
-ARTS = (('frame', FRAME), ('tl', TL), ('tr', TR), ('bl', BL), ('br', BR), ('ct', CT), ('cb', CB), ('cl', CL), ('cr', CR))
+# ---------------- 全画面の下のタグに添える唐草（右端が札の側。右の分は CSS で左右反転して使う） ----------------
+def flourish_body():
+    main = spiral(76, 15, 46, 7, 1.5, up=True, west=True, wave=-2)
+    parts = [ribbon(main, lambda t: 3.6 - 2.6 * t)]
+    n = len(main)
+    for k, side, ln, wd in ((.08, -1, 11, 5.6), (.2, 1, 9, 4.8), (.32, -1, 9, 4.6), (.44, 1, 7, 3.8)):
+        x, y, th = at(main, k * n)
+        parts.append(leaf(x, y, th + math.pi - side * .9, ln, wd, bend=side * 1.0))
+    return ''.join(parts) + bead(77.5, 15, 2.4)
+
+
+FLOURISH = (f'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="30" viewBox="0 0 80 30">'
+            f'<path d="{flourish_body()}" fill="{INK}" fill-opacity=".88"/></svg>')
+
+ARTS = (('frame', FRAME), ('tl', TL), ('tr', TR), ('bl', BL), ('br', BR), ('ct', CT), ('cb', CB), ('cl', CL), ('cr', CR), ('flourish', FLOURISH))
 
 
 def css_url(s):
