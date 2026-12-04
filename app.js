@@ -26,6 +26,11 @@
       delN: (n) => `削除 (${n})`,
       noTags: 'タグがありません',
       newTag: '新しいタグ',
+      tagCreated: (t) => `#${t} を作りました。「選択」から写真に付けられます`,
+      renameTagPrompt: (t) => `「#${t}」の新しい名前（20文字まで）`,
+      mergeTagConfirm: (a, b) => `「#${b}」はすでにあります。「#${a}」を「#${b}」にまとめますか？`,
+      tagRenamed: (a, b) => `#${a} を #${b} に変えました`,
+      tagEditHint: 'タグ名をタップで名前を変更',
       edit: '編集',
       done: '完了',
       asc: '古い順',
@@ -110,6 +115,11 @@
       delN: (n) => `Delete (${n})`,
       noTags: 'No tags yet',
       newTag: 'New tag',
+      tagCreated: (t) => `Created #${t}. Use Select to add it to photos`,
+      renameTagPrompt: (t) => `New name for #${t} (up to 20 characters)`,
+      mergeTagConfirm: (a, b) => `#${b} already exists. Merge #${a} into #${b}?`,
+      tagRenamed: (a, b) => `Renamed #${a} to #${b}`,
+      tagEditHint: 'Tap a tag to rename it',
       edit: 'Edit',
       done: 'Done',
       asc: 'Oldest',
@@ -497,30 +507,68 @@
     for (const it of all) for (const t of tagsOf(it.id)) if (t in c) c[t]++;
     return c;
   }
+  let cloudEdit = false; // タグクラウドの編集中（名前の変更・削除）
   function renderTagCloud() {
-    tagCloud.hidden = all.length === 0 || TAGS.length === 0; // タグを作るまでは出さない
+    tagCloud.hidden = all.length === 0; // 写真があれば出す（タグが無いうちは「新しいタグ」だけ）
     if (tagCloud.hidden) return;
+    if (!TAGS.length) cloudEdit = false;
+    tagCloud.classList.toggle('editing', cloudEdit);
     const c = tagCounts();
     const max = Math.max(1, ...Object.values(c));
     tagCloud.replaceChildren();
     const mk = (tag, label, n, size) => {
       const b = document.createElement('button');
-      b.className = 'tag' + ((activeTag === tag) ? ' on' : '');
+      b.className = 'tag' + ((activeTag === tag && !cloudEdit) ? ' on' : '');
       if (tag) b.dataset.tag = tag;
       b.style.fontSize = `${size}px`;
-      b.innerHTML = '<span></span><small></small>';
+      b.innerHTML = '<span></span><small></small>' + (cloudEdit ? '<b class="del"></b>' : '');
       b.firstChild.textContent = label;
-      b.lastChild.textContent = n;
+      b.children[1].textContent = n;
+      if (cloudEdit) b.lastChild.textContent = T('del');
       tagCloud.appendChild(b);
     };
-    mk(null, T('all'), all.length, 14);
+    if (TAGS.length && !cloudEdit) mk(null, T('all'), all.length, 14);
     // 枚数が多いタグほど大きく表示
     for (const t of TAGS) mk(t, `#${t}`, c[t], Math.round(13 + 9 * (c[t] / max)));
+    const act = (name, label, icon) => {
+      const b = document.createElement('button');
+      b.className = 'tag tagact2';
+      b.dataset.act = name;
+      b.innerHTML = (icon ? '<svg aria-hidden="true"><use href="#i-plus"/></svg>' : '') + '<span></span>';
+      b.lastChild.textContent = label;
+      tagCloud.appendChild(b);
+    };
+    if (cloudEdit) {
+      const p = document.createElement('span');
+      p.className = 'taghint';
+      p.textContent = T('tagEditHint');
+      tagCloud.appendChild(p);
+      act('done', T('done'));
+    } else {
+      act('new', T('newTag'), true);
+      if (TAGS.length) act('edit', T('edit'));
+    }
   }
-  tagCloud.addEventListener('click', (e) => {
+  tagCloud.addEventListener('click', async (e) => {
     const b = e.target.closest('.tag');
     if (!b) return;
+    const a = b.dataset.act;
+    if (a === 'new') {
+      const t = askNewTag();
+      if (!t) return;
+      renderTagCloud();
+      showToast(T('tagCreated', t));
+      hideToast(2400);
+      return;
+    }
+    if (a === 'edit' || a === 'done') { cloudEdit = a === 'edit'; renderTagCloud(); return; }
     const t = b.dataset.tag || null;
+    if (cloudEdit) {
+      if (!t) return;
+      if (e.target.closest('.del')) await deleteTag(t); else await renameTag(t);
+      renderTagCloud();
+      return;
+    }
     activeTag = (t && activeTag !== t) ? t : null;
     sortItems();
     render();
@@ -538,13 +586,40 @@
     }
   }
   // 新しいタグを作る（名前を入力）。作ったタグ名を返す
+  const cleanTag = (name) => name.replace(/^[#＃\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 20);
   function askNewTag() {
     let name = prompt(T('newTagPrompt'));
     if (name == null) return null;
-    name = name.replace(/^[#＃\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+    name = cleanTag(name);
     if (!name) return null;
     if (!TAGS.includes(name)) { TAGS.push(name); saveTags(); }
     return name;
+  }
+
+  // タグの名前を変える（同じ名前のタグがあれば、確認してまとめる）
+  async function renameTag(t) {
+    let name = prompt(T('renameTagPrompt', t), t);
+    if (name == null) return false;
+    name = cleanTag(name);
+    if (!name || name === t) return false;
+    const merge = TAGS.includes(name);
+    if (merge && !confirm(T('mergeTagConfirm', t, name))) return false;
+    TAGS = merge ? TAGS.filter((x) => x !== t) : TAGS.map((x) => (x === t ? name : x));
+    saveTags();
+    for (const it of all) {
+      const m = metaById.get(it.id);
+      if (!m || !(m.tags || []).includes(t)) continue;
+      const tags = new Set(m.tags.map((x) => (x === t ? name : x)));
+      m.tags = TAGS.filter((x) => tags.has(x));
+      await putMeta(m).catch(() => {});
+    }
+    if (activeTag === t) activeTag = name;
+    sortItems();
+    render();
+    if (!viewer.hidden) renderViewerTags();
+    showToast(T('tagRenamed', t, name));
+    hideToast(2000);
+    return true;
   }
 
   // タグを削除（付いている写真からも外す）
@@ -604,7 +679,11 @@
     }
     const b = e.target.closest('.tagopt');
     if (!b) return;
-    if (menu.dataset.edit === '1') { await deleteTag(b.dataset.tag); rerender(); return; }
+    if (menu.dataset.edit === '1') {
+      if (e.target.closest('.del')) await deleteTag(b.dataset.tag); else await renameTag(b.dataset.tag);
+      rerender();
+      return;
+    }
     await toggle(b.dataset.tag);
     rerender();
   }

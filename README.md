@@ -7,6 +7,22 @@ Plain HTML / CSS / JavaScript only — no framework, no external libraries, no b
 
 Live: https://tamalaketaker.github.io/gallery/
 
+## Supported devices
+
+| | |
+| --- | --- |
+| **Recommended** | iPadOS / iOS **16.4 or later**, in Safari or added to the Home Screen |
+| **Minimum** | iPadOS / iOS **15** (iPad Air 2, iPad mini 4, iPad 5th gen, every iPad Pro, iPhone 6s and later) |
+| Checked on | Screen sizes of iPad Pro 13-inch (M4, portrait / landscape), iPhone 15 Pro (portrait / landscape) and iPhone SE (320px wide) in WebKit, the engine behind Safari |
+
+- Older versions or features that may not work:
+  - iPadOS / iOS 14 and earlier: not supported (the grid layout breaks without CSS `aspect-ratio`, among other issues).
+  - Below 16.4: a backup that was unzipped and then re-compressed with **Compress** in the Files app can't be read (needs `DecompressionStream`). Backups exported by the app work on 15 and later.
+  - HEIC photos: picking from the Photos library converts them to JPEG automatically. HEIC files chosen from the Files app are shown only on iPadOS / iOS 17 or later.
+- Chrome / Edge / Firefox on iPad and iPhone use the same engine as Safari, so they should work too. Safari (or the Home Screen app) is still recommended because each browser keeps its own photos.
+- Android and computers: it probably runs in recent Chrome, Edge, Safari and Firefox, but these are not tested and the layout and gestures are made for iPad / iPhone.
+- For long-term use, **add it to the Home Screen**. A site that is only opened in Safari may have its data cleared by Safari if it isn't used for a while.
+
 ## Features
 
 ### Grid
@@ -15,7 +31,8 @@ Live: https://tamalaketaker.github.io/gallery/
 - Toggle **Oldest ⇔ Newest** with the button at the top right (remembered on the device)
 - Three thumbnail sizes (larger on iPad; 4 / 3 / 2 columns on iPhone)
 - **Select** mode to delete or tag several photos at once
-- Filter by tag with the tag cloud (shown once you have tags)
+- Filter by tag with the tag cloud
+- Manage tags right from the grid: **＋ New tag** at the end of the tag cloud creates one, and **Edit** lets you rename a tag (tap its name) or delete it (**Delete**). Renaming to an existing name merges the two. Add tags to photos with **Select** → **Tag**
 - Thumbnails load lazily, and ones far off-screen are released from memory
 
 ### Full screen (tap a photo)
@@ -26,7 +43,7 @@ Live: https://tamalaketaker.github.io/gallery/
   - Date and time, camera and lens, ISO, focal length (35mm equivalent), aperture, shutter speed, exposure compensation
   - File name, resolution, file size, format, flash, white balance, software, location (latitude, longitude, altitude)
 - **Notes**: write a note for each photo (retouching details, etc.) at the top of the info panel. Saved automatically as you type. Photos with a note get a small mark on ⓘ
-- **Add tag** to add or remove tags on a photo, or create new tags (there are no tags at first — create your own with **New tag**)
+- **Add tag** to add or remove tags on a photo, or create new tags (there are no tags at first — create your own with **New tag**). **Edit** in that menu renames (tap a tag) or deletes tags
 - 🗑 to delete
 - Trackpad pinch and scroll on iPad / Mac are supported too
 

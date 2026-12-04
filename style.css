@@ -115,6 +115,11 @@ svg { width: 18px; height: 18px; flex: none; }
 .tag small { font-size: 11px; font-variant-numeric: tabular-nums; }
 .tag:active { opacity: .5; }
 .tag.on { color: var(--mat); border-bottom-color: var(--mat); }
+.tagact2 { font-size: 13px; align-items: center; white-space: nowrap; }
+.tagact2 svg { width: 13px; height: 13px; }
+#tagcloud.editing .tag[data-tag] { color: var(--mat); }
+#tagcloud .del { color: var(--alert); font-size: 12px; font-weight: 600; padding: 4px 6px; margin: -4px 0; }
+.taghint { font-size: 12px; color: var(--graphite); white-space: nowrap; }
 
 /* ================= 一覧 ================= */
 #grid { padding: 0 calc(var(--sr) + var(--pad)) calc(var(--sb) + 48px) calc(var(--sl) + var(--pad)); }
