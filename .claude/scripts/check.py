@@ -319,6 +319,13 @@ def check(p, name, files):
     page.press('#memo', 'ArrowRight'); page.wait_for_timeout(300)
     if page.text_content('#vpos') != pos0: problems.append('メモ入力中の矢印キーで写真が切り替わった')
     page.screenshot(path=f'{OUT}/{slug}-3-info.png')
+    # Exif を開いたまま「タグ追加」を押すと、Exif が閉じてタグメニューが出る（iPhone 縦は Exif が下を覆うので対象外）
+    if page.is_visible('#vtagAdd'):
+        page.click('#vtagAdd'); page.wait_for_timeout(300)
+        if page.is_visible('#info') or not page.is_visible('#vtagMenu'):
+            problems.append('Exif を開いたまま「タグ追加」を押しても、Exif が閉じずタグメニューが出ない')
+        page.click('#infoBtn'); page.wait_for_timeout(300)
+        if page.is_visible('#vtagMenu'): problems.append('Exif を開いてもタグメニューが閉じない')
     page.click('#infoBtn'); page.wait_for_timeout(300)
 
     # タグ: 最初はタグなし → 「新しいタグ」で作ると、この写真に付く
