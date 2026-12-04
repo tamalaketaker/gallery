@@ -380,6 +380,18 @@ def check(p, name, files):
         page.screenshot(path=f'{OUT}/{slug}-5e-alltags.png')
         page.click('#tagcloud [data-act="less"]'); page.wait_for_timeout(300)
         if page.locator('#tagcloud .tag[data-tag]').count() != 10: problems.append('「閉じる」でたたまれない')
+        # 選択モードのタグメニュー（2 列、画面からはみ出さない）
+        page.click('#selectBtn'); page.wait_for_timeout(200)
+        page.locator('.cell').nth(1).click(); page.wait_for_timeout(200)
+        page.click('#tagSelBtn'); page.wait_for_timeout(300)
+        if not page.is_visible('#tagMenu'): problems.append('選択モードのタグメニューが開かない')
+        else:
+            r = page.evaluate("(() => { const r = document.querySelector('#tagMenu').getBoundingClientRect(); const o = [...document.querySelectorAll('#tagMenu .tagopt')].map((b) => Math.round(b.getBoundingClientRect().left)); return [r.left, r.right, innerWidth, new Set(o).size]; })()")
+            if r[0] < 0 or r[1] > r[2]: problems.append(f'選択モードのタグメニューが画面からはみ出している {r}')
+            if r[3] != 2: problems.append(f'タグメニューが 2 列になっていない（列 {r[3]}）')
+            page.screenshot(path=f'{OUT}/{slug}-5g-seltagmenu.png')
+            page.click('#tagSelBtn'); page.wait_for_timeout(200)
+        page.click('#selectBtn'); page.wait_for_timeout(300)
         # タグが多いときは、全画面のタグメニューに検索欄が出て、絞り込める
         page.locator('.cell').first.tap(); page.wait_for_selector('#viewer:not([hidden])'); page.wait_for_timeout(400)
         page.click('#vtagAdd'); page.wait_for_timeout(300)
