@@ -7,6 +7,8 @@
     --of-tl / --of-tr / --of-bl / --of-br: 四隅の唐草（4×4 単位）
     --of-ct / --of-cb: 上下の辺の中央の飾り（6×1 単位）、--of-cl / --of-cr: 左右の辺の中央（1×6 単位）
     --of-flourish: 全画面の下のタグ（二重線の札）の左右に添える唐草（右は反転して使う）
+    --of-crest: 「タグ追加」の札の上下の冠、--of-curl-*: タグのメニューの四隅の渦、--of-spray-*: Exif の窓の四隅の葉、
+    --of-drop: メニューと Exif の上辺の中央の飾り（同じ語彙で、場所ごとに少しずつ変える）
   python3 .claude/scripts/ornate_frame.py <出力フォルダ> で、確認用に SVG ファイルも書き出す。
 
 32 を 1 単位とし、CSS で縁の幅（--fb）に合わせて拡大する。縁の帯は外側から 0〜21 が飾り、23〜26.5 が太線、
@@ -283,7 +285,53 @@ def flourish_body():
 FLOURISH = (f'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="30" viewBox="0 0 80 30">'
             f'<path d="{flourish_body()}" fill="{INK}" fill-opacity=".88"/></svg>')
 
-ARTS = (('frame', FRAME), ('tl', TL), ('tr', TR), ('bl', BL), ('br', BR), ('ct', CT), ('cb', CB), ('cl', CL), ('cr', CR), ('flourish', FLOURISH))
+
+# ---------------- 札・パネルの飾り（同じ唐草の語彙で、場所ごとに少しずつ変える） ----------------
+def plain(w, h, body, transform=''):
+    """縁取りなし（パネルの内側に置く飾り）"""
+    g = f'<g transform="{transform}">' if transform else '<g>'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+            f'{g}<path d="{body}" fill="{INK}" fill-opacity=".88"/></g></svg>')
+
+
+def four(make, w, body):
+    """左上の絵から、四隅の分（左上・右上・左下・右下）を作る"""
+    return (make(w, w, body), make(w, w, body, f'translate({w} 0) scale(-1 1)'),
+            make(w, w, body, f'translate(0 {w}) scale(1 -1)'), make(w, w, body, f'translate({w} {w}) scale(-1 -1)'))
+
+
+# 「タグ追加」の札の上下に載せる小さな冠（外側。後ろの線を黒で隠す）: 中央の葉と左右の小さな葉、玉
+def crest_body(w, y):
+    c = w / 2
+    parts = [leaf(c, y, -math.pi / 2, 8, 4.6), leaf(c - 1, y, math.pi + .45, 7, 3.4, bend=.8), leaf(c + 1, y, -.45, 7, 3.4, bend=-.8)]
+    return ''.join(parts) + bead(c, y, 1.8)
+
+
+CREST = ornament(28, 14, crest_body(28, 11))
+
+# タグのメニュー: 内側の四隅に、角へ巻き込む小さな渦（上の辺と左の辺から 1 本ずつ）
+def curl_half():
+    sp = spiral(15, 2, 6, 2.8, 1.25, up=False, west=True)
+    return ribbon(sp, lambda t: 1.6 - 1.1 * t)
+
+
+CURL = curl_half() + mirror_diag(curl_half()) + leaf(2, 2, math.pi / 4, 5.5, 3) + bead(2, 2, 1.2)
+CURLS = four(plain, 16, CURL)
+# メニューと Exif の上辺の中央に下がる小さな飾り（上の辺から垂れる葉）
+DROP = plain(36, 10, leaf(18, 1, math.pi / 2, 7.5, 4.2) + leaf(17, 1.5, math.pi - .35, 9, 3.2, bend=-.9)
+             + leaf(19, 1.5, .35, 9, 3.2, bend=.9) + bead(18, 1.6, 1.4))
+
+# Exif の窓: 内側の四隅に、角から内へ広がる 3 枚の葉と小さな渦
+SPRAY = (leaf(2, 2, math.pi / 4, 12, 4.2)                                          # 角から内へ
+         + ribbon(curve(3, 2.4, 0, 26, 0, .32, power=3), lambda t: 1.7 - 1.2 * t)             # 上の辺に沿う茎（先で少し巻く）
+         + ribbon(curve(2.4, 3, math.pi / 2, 26, 0, -.32, power=3), lambda t: 1.7 - 1.2 * t)  # 左の辺に沿う茎
+         + leaf(12, 2.6, .75, 7.5, 3.4, bend=.6) + leaf(2.6, 12, math.pi / 2 - .75, 7.5, 3.4, bend=-.6)
+         + bead(2, 2, 1.8))
+SPRAYS = four(plain, 32, SPRAY)
+
+ARTS = (('frame', FRAME), ('tl', TL), ('tr', TR), ('bl', BL), ('br', BR), ('ct', CT), ('cb', CB), ('cl', CL), ('cr', CR), ('flourish', FLOURISH), ('crest', CREST), ('drop', DROP),
+        ('curl-tl', CURLS[0]), ('curl-tr', CURLS[1]), ('curl-bl', CURLS[2]), ('curl-br', CURLS[3]),
+        ('spray-tl', SPRAYS[0]), ('spray-tr', SPRAYS[1]), ('spray-bl', SPRAYS[2]), ('spray-br', SPRAYS[3]))
 
 
 def css_url(s):
