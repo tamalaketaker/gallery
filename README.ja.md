@@ -126,6 +126,7 @@ manifest.webmanifest   PWA マニフェスト
 icons/                 アイコン（192 / 512 / apple-touch-icon）
 .nojekyll              GitHub Pages で Jekyll 処理を無効化
 README.ja.md           この README（日本語版。英語版は README.md）
+LICENSE                MIT ライセンス
 ```
 
 ### データの保存形式（IndexedDB `gallery`）
@@ -135,3 +136,7 @@ README.ja.md           この README（日本語版。英語版は README.md）
 | `meta` | `{ id, sig, added, date, tags, memo }` 一覧表示用（`date` は撮影日時、`memo` は写真ごとのメモ） |
 | `thumbs` | `{ id, blob }` サムネイル（短辺 400px の JPEG） |
 | `photos` | `{ id, blob, name }` 元画像 |
+
+## ライセンス
+
+[MIT](LICENSE)（自由に使用・改変・再配布できます。著作権表示とライセンス文は残してください）
