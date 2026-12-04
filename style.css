@@ -350,28 +350,40 @@ body.selecting .cell.sel::after {
   width: 100%;
   height: 100%;
   /* 額縁の余白（--vmat）と線（1px）の分だけ内側に写真を置く */
-  --fm: calc(var(--vmat, 0px) + var(--frame));
+  --fm: calc(var(--vmat, 0px) + var(--frame) + 5px); /* 余白 + 内側の線 + 外側の線までの間 */
   padding: calc(var(--st) + 72px + var(--fm)) calc(var(--sr) + 12px + var(--fm)) calc(var(--sb) + 84px + var(--fm)) calc(var(--sl) + 12px + var(--fm));
 }
 .slide:nth-child(1) { left: -100%; }
 .slide:nth-child(2) { left: 0; }
 .slide:nth-child(3) { left: 100%; }
 .slide img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-/* 全画面の額縁: 写真のまわりに黒い余白（--vmat）と、一覧より控えめな細い線。位置と大きさは app.js が計算 */
-.slide::after {
+/* 全画面の額縁（外から順に）: 太めの線 → 細い線（二重の縁）→ 黒い余白（--vmat）→ 写真に沿う細い線。
+   色はモノクロで、写真より目立たない明るさにする。写真の表示範囲（--pw/--ph と中心 --fx/--fy）は app.js が計算 */
+.slide::before, .slide::after {
   content: "";
   position: absolute;
   left: var(--fx, 50%);
   top: var(--fy, 50%);
-  width: var(--fw, 0);
-  height: var(--fh, 0);
   transform: translate(-50%, -50%);
-  border: var(--frame) solid rgba(236, 234, 228, .4);
   pointer-events: none;
   opacity: 0;
 }
-.slide.framed::after { opacity: 1; }
-#viewer.zoomed .slide::after { opacity: 0; transition: opacity .2s; }
+/* 写真に沿う細い線（マットの切り口） */
+.slide::before {
+  width: calc(var(--pw, 0px) + 10px);
+  height: calc(var(--ph, 0px) + 10px);
+  border: var(--frame) solid rgba(236, 234, 228, .18);
+}
+/* 二重の縁: 内側の細い線（border）と、少し離した外側の太めの線（outline） */
+.slide::after {
+  width: calc(var(--pw, 0px) + 2 * var(--vmat, 0px) + 2px);
+  height: calc(var(--ph, 0px) + 2 * var(--vmat, 0px) + 2px);
+  border: var(--frame) solid rgba(236, 234, 228, .5);
+  outline: 2px solid rgba(236, 234, 228, .28);
+  outline-offset: 3px;
+}
+.slide.framed::before, .slide.framed::after { opacity: 1; }
+#viewer.zoomed .slide::before, #viewer.zoomed .slide::after { opacity: 0; transition: opacity .2s; }
 .slide img:not([src]) { visibility: hidden; }
 
 #vbar, #vfoot { position: absolute; left: 0; right: 0; display: flex; align-items: center; }

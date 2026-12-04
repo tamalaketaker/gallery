@@ -830,7 +830,7 @@
   const fullUrls = new Map(); // id -> objectURL (前後3枚分のみ保持)
   const slides = () => track.children; // [prev, cur, next]
 
-  // 全画面の額縁: 写真の実際の表示範囲に合わせて、余白と細い線を描く（線は CSS の .slide::after）
+  // 全画面の額縁: 写真の実際の表示範囲に合わせて、余白と線を描く（線は CSS の .slide::before / ::after）
   let vmat = 0;
   function frameSlide(slide) {
     const img = slide.firstElementChild;
@@ -839,14 +839,14 @@
     if (!img.getAttribute('src') || !iw || !ih || !cw || !ch) { slide.classList.remove('framed'); return; }
     const s = Math.min(cw / iw, ch / ih);
     const st = slide.style;
-    st.setProperty('--fw', `${Math.round(iw * s) + 2 * vmat + 2}px`);
-    st.setProperty('--fh', `${Math.round(ih * s) + 2 * vmat + 2}px`);
+    st.setProperty('--pw', `${Math.round(iw * s)}px`);
+    st.setProperty('--ph', `${Math.round(ih * s)}px`);
     st.setProperty('--fx', `${img.offsetLeft + cw / 2}px`);
     st.setProperty('--fy', `${img.offsetTop + ch / 2}px`);
     slide.classList.add('framed');
   }
   function frameAll() {
-    vmat = Math.round(Math.min(22, Math.max(10, Math.min(innerWidth, innerHeight) * 0.022)));
+    vmat = Math.round(Math.min(26, Math.max(12, Math.min(innerWidth, innerHeight) * 0.026)));
     viewer.style.setProperty('--vmat', `${vmat}px`);
     for (const sl of slides()) frameSlide(sl);
   }
