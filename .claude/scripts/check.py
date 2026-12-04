@@ -360,6 +360,21 @@ def check(p, name, files):
         page.click('#tagcloud [data-act="done"]'); page.wait_for_timeout(300)
         if not page.is_visible('#tagcloud [data-act="new"]'): problems.append('編集を終えても元に戻らない')
         page.wait_for_timeout(2200)  # 通知が消えるのを待つ
+        # タグが 11 個以上なら 10 個だけ出して、残りは「ほか N 個を表示」で開く
+        page.evaluate("localStorage.setItem('tagList', JSON.stringify(['鳥', ...Array.from({length: 11}, (_, i) => 't' + i)]))")
+        page.reload(); page.wait_for_selector('.cell'); page.wait_for_timeout(400)
+        if page.locator('#tagcloud .tag[data-tag]').count() != 10 or not page.is_visible('#tagcloud [data-act="more"]'):
+            problems.append('タグが多いときに 10 個にたたまれない')
+        overflow('タグが多いとき')
+        page.screenshot(path=f'{OUT}/{slug}-5d-manytags.png')
+        page.click('#tagcloud [data-act="more"]'); page.wait_for_timeout(300)
+        if page.locator('#tagcloud .tag[data-tag]').count() != 12 or not page.is_visible('#tagcloud [data-act="less"]'):
+            problems.append('「ほか N 個を表示」で全部のタグが開かない')
+        page.screenshot(path=f'{OUT}/{slug}-5e-alltags.png')
+        page.click('#tagcloud [data-act="less"]'); page.wait_for_timeout(300)
+        if page.locator('#tagcloud .tag[data-tag]').count() != 10: problems.append('「閉じる」でたたまれない')
+        page.evaluate("localStorage.setItem('tagList', JSON.stringify(['鳥']))")
+        page.reload(); page.wait_for_selector('.cell'); page.wait_for_timeout(400)
 
     # 再読み込みしてもメモが残っている
     page.reload(); page.wait_for_load_state('networkidle')
