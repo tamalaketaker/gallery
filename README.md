@@ -4,6 +4,7 @@ English | [日本語](README.ja.md)
 
 A lightweight photo gallery for iPad and iPhone that keeps your photos private.
 **Your photos never leave your device** — no uploads, no account, no tracking, no ads, and it works offline.
+To use the same gallery on your iPad and iPhone, save a backup to iCloud Drive and import it on the other device.
 Plain HTML / CSS / JavaScript only — no framework, no external libraries, no build step.
 
 Live: https://tamalaketaker.github.io/gallery/
@@ -63,6 +64,7 @@ Use **Export backup** / **Import backup** in the ⋯ menu at the top right.
 - **Export backup** saves every photo with its tags, notes and dates into one file (`gallery-backup-YYYY-MM-DD.gallerybackup`). When it's ready, tap **Save** and choose where to keep it from the share sheet (e.g. "Save to Files" → iCloud Drive)
 - **Import backup** restores from that file — on another iPad / iPhone too. Photos already in the app aren't added twice; their tags are combined, and a note is filled in only if the photo has none
 - Also available as **Import backup** on the empty screen
+- **Sync between iPad and iPhone with iCloud Drive**: export a backup on one device and save it to iCloud Drive ("Save to Files" → iCloud Drive), then import that file on the other. Only new photos are added, and tags are merged, so you can repeat this whenever you've added more. It's a manual sync: photos deleted on one device aren't deleted on the other. The app itself never uploads anything — iCloud is used only because you save the file there
 - The file is an uncompressed ZIP: `manifest.json` (tags, notes, dates) + `photos/` (original files, Exif intact) + `thumbs/`. It uses its own extension so that tapping it in the Files app doesn't unzip it. To look inside, rename it to `.zip`
 - If a backup does get unzipped, long-press the folder in the Files app → **Compress**, then import the resulting `.zip`. Backups saved as `.zip` by earlier versions can be imported as they are
 
