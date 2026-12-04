@@ -31,6 +31,8 @@
       mergeTagConfirm: (a, b) => `「#${b}」はすでにあります。「#${a}」を「#${b}」にまとめますか？`,
       tagRenamed: (a, b) => `#${a} を #${b} に変えました`,
       tagEditHint: 'タグ名をタップで名前を変更',
+      moreTags: (n) => `ほか${n}個を表示`,
+      lessTags: '閉じる',
       edit: '編集',
       done: '完了',
       asc: '古い順',
@@ -120,6 +122,8 @@
       mergeTagConfirm: (a, b) => `#${b} already exists. Merge #${a} into #${b}?`,
       tagRenamed: (a, b) => `Renamed #${a} to #${b}`,
       tagEditHint: 'Tap a tag to rename it',
+      moreTags: (n) => `Show ${n} more`,
+      lessTags: 'Show less',
       edit: 'Edit',
       done: 'Done',
       asc: 'Oldest',
@@ -508,6 +512,8 @@
     return c;
   }
   let cloudEdit = false; // タグクラウドの編集中（名前の変更・削除）
+  let cloudOpen = false; // タグが多いとき、全部を表示中
+  const CLOUD_MAX = 10; // これを超えるタグは「ほか N 個を表示」でたたむ
   function renderTagCloud() {
     tagCloud.hidden = all.length === 0; // 写真があれば出す（タグが無いうちは「新しいタグ」だけ）
     if (tagCloud.hidden) return;
@@ -529,7 +535,11 @@
     };
     if (TAGS.length && !cloudEdit) mk(null, T('all'), all.length, 14);
     // 枚数が多いタグほど大きく表示
-    for (const t of TAGS) mk(t, `#${t}`, c[t], Math.round(13 + 9 * (c[t] / max)));
+    // タグが多いときは最初の 10 個だけ（絞り込み中のタグは必ず出す）。編集中は全部
+    const fold = !cloudEdit && !cloudOpen && TAGS.length > CLOUD_MAX;
+    let shown = fold ? TAGS.slice(0, CLOUD_MAX) : TAGS;
+    if (fold && activeTag && !shown.includes(activeTag)) shown = [...shown, activeTag];
+    for (const t of shown) mk(t, `#${t}`, c[t], Math.round(13 + 9 * (c[t] / max)));
     const act = (name, label, icon) => {
       const b = document.createElement('button');
       b.className = 'tag tagact2';
@@ -538,6 +548,10 @@
       b.lastChild.textContent = label;
       tagCloud.appendChild(b);
     };
+    if (!cloudEdit && TAGS.length > CLOUD_MAX) {
+      if (fold) act('more', T('moreTags', TAGS.length - shown.length));
+      else act('less', T('lessTags'));
+    }
     if (cloudEdit) {
       const p = document.createElement('span');
       p.className = 'taghint';
@@ -562,6 +576,7 @@
       return;
     }
     if (a === 'edit' || a === 'done') { cloudEdit = a === 'edit'; renderTagCloud(); return; }
+    if (a === 'more' || a === 'less') { cloudOpen = a === 'more'; renderTagCloud(); return; }
     const t = b.dataset.tag || null;
     if (cloudEdit) {
       if (!t) return;
