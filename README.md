@@ -14,7 +14,7 @@ Each photo sits in a double-line frame with small corner fittings, the whole scr
 acanthus border, and a photo opened full screen gets an ornate frame of scrolling leaves.
 All ornaments are drawn as inline SVG — no image files, no web fonts.
 
-<p align="center"><img src="docs/grid.jpg" width="720" alt="The photo grid: framed thumbnails grouped by month, with tags along the top"></p>
+<p align="center"><img src="docs/grid.jpg" width="720" alt="The photo grid: framed thumbnails with tags along the top"></p>
 
 <p align="center"><img src="docs/viewer.jpg" width="720" alt="A photo opened full screen in the ornate frame, with the Exif panel open"></p>
 
@@ -38,7 +38,7 @@ All ornaments are drawn as inline SVG — no image files, no web fonts.
 
 ### Grid
 - Tap **Add** (or **Choose photos**) to import photos (multiple selection; duplicates are skipped)
-- Photos are grouped **by month** using the capture date (Exif DateTimeOriginal, or the file date)
+- Photos are grouped **by year and month** using the capture date (Exif DateTimeOriginal, or the file date). Tap a year or month to fold or unfold it. Only the top year and its top month start open, so even a large collection stays easy to browse; changing the sort order or tag filter opens the new top. Closing a full-screen photo opens its month
 - Toggle **Oldest ⇔ Newest** with the button at the top right (remembered on the device)
 - Three thumbnail sizes (larger on iPad; 4 / 3 / 2 columns on iPhone)
 - **Select** mode to delete or tag several photos at once

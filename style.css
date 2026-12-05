@@ -133,16 +133,46 @@ svg { width: 18px; height: 18px; flex: none; }
 
 /* ================= 一覧 ================= */
 #grid { padding: 0 calc(var(--sr) + var(--pad)) calc(var(--sb) + var(--wf) + 40px) calc(var(--sl) + var(--pad)); }
-.day { padding-top: 30px; }
-.day h2 {
-  margin: 0 0 14px;
+/* 年 → 月の見出し。押すと折り畳み・展開（左の山形が右向き = 閉じている、下向き = 開いている） */
+.year { padding-top: 26px; }
+.year + .year { border-top: 1px solid rgba(236, 234, 228, .14); margin-top: 18px; }
+.yhead, .mhead { margin: 0; }
+.fold {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--mat);
+  width: 100%;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  font: 600 18px/1.2 var(--sans);
-  letter-spacing: -.01em;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
 }
-.day h2 small { font: 13px var(--sans); color: var(--graphite); font-variant-numeric: tabular-nums; }
+.fold::before {
+  content: "";
+  flex: none;
+  width: 7px; height: 7px;
+  margin: 0 3px 0 2px;
+  border-right: 1.6px solid currentColor;
+  border-bottom: 1.6px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform .15s ease;
+}
+.fold[aria-expanded="true"]::before { transform: rotate(45deg); }
+.fold span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fold small { margin-left: auto; font: 13px var(--sans); color: var(--graphite); font-variant-numeric: tabular-nums; }
+.fold:active { opacity: .6; }
+.yhead .fold { font: 700 24px/1.2 var(--sans); letter-spacing: -.01em; }
+.mhead .fold { font: 600 17px/1.2 var(--sans); padding-left: 2px; }
+.mhead .fold::before { width: 6px; height: 6px; }
+.day { padding-top: 4px; }
+.day.open { padding-bottom: 14px; }
+.day.open .mhead { margin-bottom: 8px; }
+.year.open { padding-bottom: 6px; }
+@media (prefers-reduced-motion: reduce) { .fold::before { transition: none; } }
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--cell), 1fr));
@@ -699,8 +729,9 @@ body.selecting .cell.sel::after { background-image: var(--chk-on); }
   .btn.icon { width: 32px; }
   .btn.primary { margin-left: 4px; padding: 0 10px; }
   #tagcloud { gap: 2px 16px; }
-  .day { padding-top: 22px; }
-  .day h2 { font-size: 16px; margin-bottom: 10px; }
+  .year { padding-top: 18px; }
+  .yhead .fold { font-size: 20px; }
+  .mhead .fold { font-size: 15px; }
   body.selecting .cell::after { width: 24px; height: 24px; right: calc(var(--matw) + 2px); bottom: calc(var(--matw) + 2px); }
   #tagMenu, #moreMenu { top: calc(var(--st) + var(--wf) + 50px); right: calc(var(--sr) + var(--wf) + 6px); }
   .slide { padding-top: calc(var(--st) + 62px + var(--fm)); padding-bottom: calc(var(--sb) + 78px + var(--fm)); }

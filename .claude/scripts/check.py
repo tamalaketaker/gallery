@@ -450,6 +450,44 @@ def check(p, name, files):
     return problems
 
 
+def year_month_fold(p):
+    """Grid folds by year and month: only the top year and its top month start open; sorting resets to the new top;
+    closing the viewer opens the month of the photo being viewed"""
+    problems = []
+    dates = ['2026:11:20', '2026:11:05', '2026:08:14', '2025:12:24', '2025:03:10', '2024:07:07', '2024:07:01']
+    files = []
+    for i, d in enumerate(dates):
+        im = Image.new('RGB', (400, 300), ((i * 53) % 255, (i * 97) % 255, 120))
+        ex = Image.Exif(); ex[0x0132] = d + ' 12:00:00'
+        buf = io.BytesIO(); im.save(buf, 'JPEG', exif=ex.tobytes())
+        files.append({'name': f'fold{i}.jpg', 'mimeType': 'image/jpeg', 'buffer': buf.getvalue()})
+    ctx, page = new_ctx(p, 'iPad Pro 13 (M4) landscape')
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(URL); page.wait_for_load_state('networkidle')
+    page.set_input_files('#fileInput', files)
+    page.wait_for_function("document.querySelectorAll('#grid [data-fold]').length >= 3", timeout=60000)
+    page.wait_for_timeout(1500)
+    st = """(() => [...document.querySelectorAll('#grid [data-fold]')].map((b) => b.dataset.fold + (b.getAttribute('aria-expanded') === 'true' ? '+' : '-')).join(' ') + ' cells=' + document.querySelectorAll('#grid .cell').length)()"""
+    if page.evaluate("localStorage.getItem('order')") != 'desc':
+        page.click('#sortBtn'); page.wait_for_timeout(300)
+    want = 'y2026+ m202610+ m202607- y2025- y2024- cells=2'  # month keys count from 0 (m202610 = November)
+    if page.evaluate(st) != want: problems.append(f'Newest first: {page.evaluate(st)} (expected {want})')
+    page.click('[data-fold="y2025"]'); page.click('[data-fold="m202511"]'); page.wait_for_timeout(200)
+    if 'm202511+' not in page.evaluate(st) or 'cells=3' not in page.evaluate(st): problems.append(f'Opening a year and month: {page.evaluate(st)}')
+    page.screenshot(path=f'{OUT}/fold-1-open.png')
+    page.click('#sortBtn'); page.wait_for_timeout(300)
+    want = 'y2024+ m202406+ y2025- y2026- cells=2'
+    if page.evaluate(st) != want: problems.append(f'Oldest first: {page.evaluate(st)} (expected {want})')
+    page.locator('#grid .cell').first.click(); page.wait_for_timeout(500)
+    for _ in range(3): page.keyboard.press('ArrowRight'); page.wait_for_timeout(450)
+    page.keyboard.press('Escape'); page.wait_for_timeout(500)
+    if 'm202511+' not in page.evaluate(st): problems.append(f'Closing the viewer does not open the month of the photo: {page.evaluate(st)}')
+    if errors: problems.append('Console errors: ' + ' / '.join(errors))
+    ctx.close()
+    return problems
+
+
 def main():
     files = sample_images()
     failed = False
@@ -459,6 +497,10 @@ def main():
             print(('NG ' if probs else 'OK ') + name)
             for x in probs: print('   - ' + x)
             failed |= bool(probs)
+        probs = year_month_fold(p)
+        print(('NG ' if probs else 'OK ') + '年・月の折り畳み')
+        for x in probs: print('   - ' + x)
+        failed |= bool(probs)
         probs = backup_roundtrip(p, files)
         print(('NG ' if probs else 'OK ') + 'バックアップ（書き出し → 読み込み）')
         for x in probs: print('   - ' + x)
