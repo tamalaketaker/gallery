@@ -17,6 +17,7 @@ HTML / CSS / JavaScript のみ（フレームワーク・外部ライブラリ�
 <p align="center"><img src="docs/grid.jpg" width="720" alt="一覧: 年・月ごとに折り畳める額縁入りの写真と、上にタグ"></p>
 
 <p align="center"><img src="docs/viewer.jpg" width="720" alt="全画面表示: 装飾フレームに入った写真と、Exif の窓"></p>
+<p align="center"><sub>全画面表示で写真を 1 回タップすると、Exif 情報（撮影日時・カメラ・レンズ・設定など）とメモの窓が開きます。もう一度タップで閉じます。</sub></p>
 
 ## 対応環境
 
