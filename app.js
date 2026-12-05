@@ -379,9 +379,10 @@
   /* ================= 日付の表示 ================= */
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
   const monthKey = (t) => { const d = new Date(t); return d.getFullYear() * 100 + d.getMonth(); };
-  const EN_MONTH = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'long' });
   const EN_DATE = new Intl.DateTimeFormat('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-  const monthLabel = (x) => { const d = new Date(x); return lang === 'en' ? EN_MONTH.format(d) : `${d.getFullYear()}年${d.getMonth() + 1}月`; };
+  const EN_MONTH_ONLY = new Intl.DateTimeFormat('en-US', { month: 'long' });
+  const yearLabel = (y) => (lang === 'en' ? `${y}` : `${y}年`);
+  const monthOnly = (x) => { const d = new Date(x); return lang === 'en' ? EN_MONTH_ONLY.format(d) : `${d.getMonth() + 1}月`; };
   const fullDate = (x) => { const d = new Date(x); return lang === 'en' ? EN_DATE.format(d) : `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${WD[d.getDay()]}曜日`; };
   const timeStr = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
@@ -458,6 +459,7 @@
     img.alt = '';
     img.decoding = 'async';
     cell.appendChild(img);
+    if (selected.has(id)) cell.classList.add('sel'); // 折り畳みで作り直したときも選択を保つ
     cells.set(id, cell);
     io.observe(cell);
     return cell;
@@ -472,31 +474,61 @@
     cells.delete(id);
   }
 
-  // 月ごとのセクションに並べ直す（既存のセルは再利用）
+  // 年 → 月の 2 段で並べ、それぞれ折り畳める。初めは先頭の年と、その先頭の月だけ開く。
+  // 並び順やタグの絞り込みを変えたら resetFold() で初めの状態に戻す（新しい先頭が開く）。
+  // 折り畳んだ月のセルは作らず、作ってあったものは片付ける（サムネイルの objectURL も解放）
+  const foldOpen = new Map(); // 'y2026' / 'm202610' -> 開閉（無ければ初めの状態）
+  const resetFold = () => foldOpen.clear();
+  const isOpen = (k, first) => (foldOpen.has(k) ? foldOpen.get(k) : first);
+  const foldHead = (tag, cls, k, open, label, n) => {
+    const h = document.createElement(tag);
+    h.className = cls;
+    const b = document.createElement('button');
+    b.className = 'fold';
+    b.dataset.fold = k;
+    b.setAttribute('aria-expanded', open);
+    b.innerHTML = '<span></span><small></small>';
+    b.firstChild.textContent = label;
+    b.lastChild.textContent = T('monthCount', n);
+    h.appendChild(b);
+    return h;
+  };
   function render() {
     const frag = document.createDocumentFragment();
-    let key = null, tiles = null, small = null, n = 0;
-    const flush = () => { if (small) small.textContent = T('monthCount', n); };
+    // 年 → 月にまとめる（items は並び順どおり）
+    const years = [];
     for (const it of items) {
-      const k = monthKey(it.date);
-      if (k !== key) {
-        flush();
-        key = k; n = 0;
-        const sec = document.createElement('section');
-        sec.className = 'day';
-        const h = document.createElement('h2');
-        h.textContent = monthLabel(it.date);
-        small = document.createElement('small');
-        h.appendChild(small);
-        tiles = document.createElement('div');
-        tiles.className = 'tiles';
-        sec.append(h, tiles);
-        frag.appendChild(sec);
-      }
-      tiles.appendChild(cells.get(it.id) || makeCell(it.id));
-      n++;
+      const d = new Date(it.date), y = d.getFullYear(), m = monthKey(it.date);
+      let Y = years[years.length - 1];
+      if (!Y || Y.y !== y) years.push((Y = { y, months: [], n: 0 }));
+      let M = Y.months[Y.months.length - 1];
+      if (!M || M.k !== m) Y.months.push((M = { k: m, date: it.date, list: [] }));
+      M.list.push(it.id); Y.n++;
     }
-    flush();
+    const shown = new Set();
+    years.forEach((Y, yi) => {
+      const yk = 'y' + Y.y, yOpen = isOpen(yk, yi === 0);
+      const ysec = document.createElement('section');
+      ysec.className = 'year' + (yOpen ? ' open' : '');
+      ysec.appendChild(foldHead('h2', 'yhead', yk, yOpen, yearLabel(Y.y), Y.n));
+      if (yOpen) {
+        Y.months.forEach((M, mi) => {
+          const mk = 'm' + M.k, mOpen = isOpen(mk, yi === 0 && mi === 0);
+          const sec = document.createElement('section');
+          sec.className = 'day' + (mOpen ? ' open' : '');
+          sec.appendChild(foldHead('h3', 'mhead', mk, mOpen, monthOnly(M.date), M.list.length));
+          if (mOpen) {
+            const tiles = document.createElement('div');
+            tiles.className = 'tiles';
+            for (const id of M.list) { tiles.appendChild(cells.get(id) || makeCell(id)); shown.add(id); }
+            sec.appendChild(tiles);
+          }
+          ysec.appendChild(sec);
+        });
+      }
+      frag.appendChild(ysec);
+    });
+    for (const id of [...cells.keys()]) if (!shown.has(id)) removeCell(id);
     if (activeTag && !items.length && all.length) {
       const p = document.createElement('p');
       p.className = 'nomatch';
@@ -506,6 +538,15 @@
     grid.replaceChildren(frag);
     renderTagCloud();
     updateUI();
+  }
+  // 写真の年と月を開く（全画面から戻ったときなど）。開いていなかったら描き直して true
+  function reveal(id) {
+    const it = items.find((x) => x.id === id);
+    if (!it || cells.has(id)) return false;
+    foldOpen.set('y' + new Date(it.date).getFullYear(), true);
+    foldOpen.set('m' + monthKey(it.date), true);
+    render();
+    return true;
   }
 
   /* ================= タグクラウド ================= */
@@ -590,6 +631,7 @@
     }
     activeTag = (t && activeTag !== t) ? t : null;
     sortItems();
+    resetFold();
     render();
     document.body.scrollTo({ top: 0 }); // スクロールするのは body（style.css の html / body）
   });
@@ -765,6 +807,12 @@
   }
 
   grid.addEventListener('click', (e) => {
+    const fold = e.target.closest('[data-fold]');
+    if (fold) {
+      foldOpen.set(fold.dataset.fold, fold.getAttribute('aria-expanded') !== 'true');
+      render();
+      return;
+    }
     const cell = e.target.closest('.cell');
     if (!cell) return;
     const id = +cell.dataset.id;
@@ -803,6 +851,7 @@
     localStorage.setItem('order', order);
     applyOrderLabel();
     sortItems();
+    resetFold();
     render();
     document.body.scrollTo({ top: 0 }); // スクロールするのは body（style.css の html / body）
   });
@@ -1288,6 +1337,7 @@
     for (const url of fullUrls.values()) URL.revokeObjectURL(url);
     fullUrls.clear();
     // 見ていた写真が見えるようにスクロール
+    reveal(ids[index]); // 折り畳んだ月の写真なら、その年と月を開く
     cells.get(ids[index])?.scrollIntoView({ block: 'nearest' });
   }
 
