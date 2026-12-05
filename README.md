@@ -7,7 +7,7 @@ A lightweight photo gallery for iPad and iPhone that keeps your photos private. 
 To use the same gallery on your iPad and iPhone, save a backup to iCloud Drive and import it on the other device.
 Plain HTML / CSS / JavaScript only — no framework, no external libraries, no build step.
 
-Live: https://tamalaketaker.github.io/gallery/
+Live: https://tamalaketaker.github.io/nightframe/
 
 The look is a night-time gallery hung with white frames: a black room, and color only in your photos.
 Each photo sits in a double-line frame with small corner fittings, the whole screen is framed in a thin
