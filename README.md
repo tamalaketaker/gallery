@@ -17,6 +17,7 @@ All ornaments are drawn as inline SVG — no image files, no web fonts.
 <p align="center"><img src="docs/grid.jpg" width="720" alt="The photo grid: framed thumbnails folded by year and month, with tags along the top"></p>
 
 <p align="center"><img src="docs/viewer.jpg" width="720" alt="A photo opened full screen in the ornate frame, with the Exif panel open"></p>
+<p align="center"><sub>In full screen, tap the photo once to open the Exif details (date, camera, lens, settings) and your note. Tap again to close.</sub></p>
 
 ## Supported devices
 
