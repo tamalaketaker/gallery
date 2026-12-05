@@ -14,7 +14,7 @@ Each photo sits in a double-line frame with small corner fittings, the whole scr
 acanthus border, and a photo opened full screen gets an ornate frame of scrolling leaves.
 All ornaments are drawn as inline SVG — no image files, no web fonts.
 
-<p align="center"><img src="docs/grid.jpg" width="720" alt="The photo grid: framed thumbnails with tags along the top"></p>
+<p align="center"><img src="docs/grid.jpg" width="720" alt="The photo grid: framed thumbnails folded by year and month, with tags along the top"></p>
 
 <p align="center"><img src="docs/viewer.jpg" width="720" alt="A photo opened full screen in the ornate frame, with the Exif panel open"></p>
 

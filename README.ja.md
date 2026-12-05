@@ -14,7 +14,7 @@ HTML / CSS / JavaScript のみ（フレームワーク・外部ライブラリ�
 写真を全画面で開くと、渦巻く葉の装飾フレームに入ります。
 飾りはすべて SVG で描いています（画像ファイルや Web フォントは使いません）。
 
-<p align="center"><img src="docs/grid.jpg" width="720" alt="一覧: 額縁入りの写真と、上にタグ"></p>
+<p align="center"><img src="docs/grid.jpg" width="720" alt="一覧: 年・月ごとに折り畳める額縁入りの写真と、上にタグ"></p>
 
 <p align="center"><img src="docs/viewer.jpg" width="720" alt="全画面表示: 装飾フレームに入った写真と、Exif の窓"></p>
 
